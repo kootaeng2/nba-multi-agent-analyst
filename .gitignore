@@ -7,4 +7,4 @@ backend/.cache/
 node_modules/
 dist/
 .pytest_cache/
-backend/reports/
+reports/
