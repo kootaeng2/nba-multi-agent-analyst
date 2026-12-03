@@ -122,8 +122,6 @@ def create_app(services_factory: Callable[[], Services] | None = None) -> FastAP
         season = current_season()
         try:
             inputs = await svc().nba(load_team_depth_inputs, svc().client, team.upper(), season)
-        except DataUnavailableError:
-            raise
         except ValueError as exc:
             raise HTTPException(404, str(exc))
         report = analyze_depth(inputs.team_abbr, season, inputs.players, inputs.bench_net_rating)

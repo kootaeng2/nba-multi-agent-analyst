@@ -9,6 +9,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from app.clock import today_et
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BACKEND_DIR.parent
 
@@ -17,7 +19,6 @@ load_dotenv(PROJECT_DIR / ".env")
 
 @dataclass(frozen=True)
 class Settings:
-    anthropic_api_key: str | None
     cache_dir: Path
     cache_ttl_seconds: int
     request_delay_seconds: float
@@ -27,7 +28,6 @@ class Settings:
 
 def get_settings() -> Settings:
     return Settings(
-        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY") or None,
         cache_dir=Path(os.getenv("NBA_CACHE_DIR", BACKEND_DIR / ".cache" / "nba_api")),
         cache_ttl_seconds=int(os.getenv("NBA_CACHE_TTL_SECONDS", "21600")),
         request_delay_seconds=float(os.getenv("NBA_REQUEST_DELAY_SECONDS", "0.6")),
@@ -49,4 +49,4 @@ def previous_season(season: str) -> str:
 
 
 def current_season() -> str:
-    return season_for(date.today())
+    return season_for(today_et())
