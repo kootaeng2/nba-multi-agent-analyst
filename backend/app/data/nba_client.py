@@ -55,12 +55,15 @@ class NBAClient:
 
     # ---- generic fetch -------------------------------------------------
 
-    def fetch(self, endpoint_cls: Callable[..., Any], **params: Any) -> FetchResult:
+    def fetch(self, endpoint_cls: Callable[..., Any], max_age_seconds: float | None = None,
+              **params: Any) -> FetchResult:
+        """max_age_seconds overrides the cache TTL (e.g. when looking for fresh final scores)."""
+        ttl = self.settings.cache_ttl_seconds if max_age_seconds is None else max_age_seconds
         name = getattr(endpoint_cls, "__name__", str(endpoint_cls))
         path = self.settings.cache_dir / f"{name}_{_cache_key(params)}.json"
 
         cached = _read_cache(path)
-        if cached and _age_seconds(cached.fetched_at) < self.settings.cache_ttl_seconds:
+        if cached and _age_seconds(cached.fetched_at) < ttl:
             return cached
 
         last_error: Exception | None = None
@@ -176,9 +179,9 @@ class NBAClient:
             last_n_games=last_n_games,
         )
 
-    def schedule(self, season: str) -> FetchResult:
+    def schedule(self, season: str, max_age_seconds: float | None = None) -> FetchResult:
         """Full league schedule (played and upcoming games) for a season."""
-        return self.fetch(scheduleleaguev2.ScheduleLeagueV2, season=season)
+        return self.fetch(scheduleleaguev2.ScheduleLeagueV2, max_age_seconds=max_age_seconds, season=season)
 
 
 # ---- cache helpers -----------------------------------------------------

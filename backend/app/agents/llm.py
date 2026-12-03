@@ -91,7 +91,7 @@ class AnthropicLLM:
 
 # ---- Gemini ---------------------------------------------------------------
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"  # unverified default; override with GEMINI_MODEL
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"  # full game run verified 2026-11-04; override with GEMINI_MODEL
 GEMINI_RETRIES = 5
 GEMINI_BACKOFF_SECONDS = 5.0
 

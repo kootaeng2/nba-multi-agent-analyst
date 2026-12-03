@@ -23,6 +23,7 @@ from app.agents.pipeline import Pipeline  # noqa: E402
 from app.clock import today_et  # noqa: E402
 from app.config import BACKEND_DIR  # noqa: E402
 from app.data.nba_client import NBAClient  # noqa: E402
+from app.db.store import InvalidPredictionError, Store  # noqa: E402
 
 REPORTS_DIR = BACKEND_DIR / "reports"
 
@@ -62,7 +63,11 @@ async def main_async(args) -> int:
     report["facts"] = gf.facts
     path = REPORTS_DIR / f"{stem}.json"
     path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\nprobability trail: {report['probability_trail']}")
+    try:
+        print(f"\nstored prediction id {Store().save_report(report)}")
+    except InvalidPredictionError as exc:
+        print(f"\nNOT stored for accuracy tracking: {exc}")
+    print(f"probability trail: {report['probability_trail']}")
     print(f"grounding issues: {report['grounding'] or 'none'}   notes: {report['notes'] or 'none'}")
     print(f"usage: {report['llm']['usage']}\nwrote {path}")
     return 0
