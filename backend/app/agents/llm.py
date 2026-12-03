@@ -116,12 +116,18 @@ class GeminiLLM:
 
     Free-tier limits are tight, so calls go through a semaphore (GEMINI_MAX_CONCURRENCY, default 2)
     and 429/5xx responses are retried with exponential backoff. There is no refusal fallback and no
-    explicit prompt caching here; `effort` is accepted for interface parity and ignored.
+    explicit prompt caching here; `effort` only selects the model (see strong_model).
     """
     model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))
     max_tokens: int = 16384
     max_concurrency: int = field(default_factory=lambda: int(os.getenv("GEMINI_MAX_CONCURRENCY", "2")))
+    # Optional stronger model for effort="high" calls (the chief). Quotas are counted per model,
+    # so this also moves that call off the main model's requests-per-minute budget.
+    strong_model: str | None = field(default_factory=lambda: os.getenv("GEMINI_MODEL_STRONG") or None)
     usage: Usage = field(default_factory=Usage)
+
+    def _model_for(self, effort: str) -> str:
+        return self.strong_model if effort == "high" and self.strong_model else self.model
 
     def __post_init__(self):
         from google import genai  # imported lazily so Anthropic-only setups don't need the package
@@ -145,7 +151,7 @@ class GeminiLLM:
             try:
                 async with self._sem:
                     response = await self.client.aio.models.generate_content(
-                        model=self.model, contents=user, config=config)
+                        model=self._model_for(effort), contents=user, config=config)
                 return self._parse(response)
             except errors.ClientError as exc:
                 if exc.code != 429:

@@ -321,3 +321,12 @@ def test_chief_adjustment_is_clamped_in_pipeline():
     report = run(FakeLLM(adjustment=40), facts_fixture())
     assert report["chief"]["adjustment_pp"] == 5
     assert report["probability_trail"]["chief_home_prob"] == pytest.approx(0.75)
+
+
+def test_gemini_strong_model_only_for_high_effort(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL_STRONG", "strong-x")
+    g = _gemini(monkeypatch)
+    assert g._model_for("high") == "strong-x"
+    assert g._model_for("medium") == g.model
+    g.strong_model = None
+    assert g._model_for("high") == g.model
