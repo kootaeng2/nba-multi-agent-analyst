@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Games from "./Games.jsx";
 import Office from "./Office.jsx";
 import History from "./History.jsx";
@@ -19,6 +19,11 @@ export default function App() {
   // 예측이 새로 저장되면 이력 화면이 다시 불러오도록 키를 올린다.
   const [version, setVersion] = useState(0);
   const { job, start, busy } = useJob(() => setVersion((v) => v + 1));
+
+  // 사무실 탭만 어두운 테마를 쓴다.
+  useEffect(() => {
+    document.documentElement.classList.toggle("floor", tab === "office");
+  }, [tab]);
 
   const show = (id) => {
     setOpenId(id);
