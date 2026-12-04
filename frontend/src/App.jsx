@@ -25,24 +25,38 @@ export default function App() {
   const [version, setVersion] = useState(0);
   const { job, start, busy } = useJob(() => setVersion((v) => v + 1));
 
-  const show = (id) => {
-    setOpenId(id);
-    setTab("history");
+  // 화면 이동마다 history에 쌓아, 브라우저 뒤로가기가 사이트를 떠나지 않고 이전 화면으로 돌아오게 한다.
+  const go = (nextTab, nextId = null) => {
+    const cur = history.state;
+    if (cur?.tab !== nextTab || (cur?.openId ?? null) !== nextId) history.pushState({ tab: nextTab, openId: nextId }, "");
+    setTab(nextTab);
+    setOpenId(nextId);
   };
+  useEffect(() => {
+    history.replaceState({ tab: "games", openId: null }, "");
+    const onPop = (e) => {
+      setTab(e.state?.tab || "games");
+      setOpenId(e.state?.openId ?? null);
+    };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+
+  const show = (id) => go("history", id);
   const run = (date, home, away) => {
     start(date, home, away);
-    setTab("office");
+    go("office");
   };
 
   return (
     <div className={tab === "office" ? "page wide" : "page"}>
       <header>
         <h1>
-          <button className="link home" onClick={() => { setTab("games"); setOpenId(null); }}>NBA Analyst</button>
+          <button className="link home" onClick={() => go("games")}>NBA Analyst</button>
         </h1>
         <nav>
           {TABS.map(([key, label]) => (
-            <button key={key} className={tab === key ? "tab on" : "tab"} onClick={() => setTab(key)}>
+            <button key={key} className={tab === key ? "tab on" : "tab"} onClick={() => go(key)}>
               {label}
             </button>
           ))}
@@ -57,9 +71,9 @@ export default function App() {
         {tab === "office" && <Office job={job} version={version} onOpen={show} />}
         {tab === "history" &&
           (openId ? (
-            <Detail id={openId} onBack={() => setOpenId(null)} />
+            <Detail id={openId} onBack={() => go("history")} />
           ) : (
-            <History onOpen={setOpenId} version={version} />
+            <History onOpen={show} version={version} />
           ))}
         {tab === "accuracy" && <Accuracy version={version} />}
       </main>

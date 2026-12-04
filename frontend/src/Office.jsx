@@ -3,9 +3,11 @@ import { api, pct } from "./api.js";
 import Ask from "./Ask.jsx";
 import Sprite from "./Sprite.jsx";
 
-// 사무실 한 층을 1000x600 좌표로 그리고, 화면 크기에 맞춰 통째로 확대/축소한다.
-const W = 1000;
+// 사무실 한 층을 1500x600 좌표로 그리고, 화면 크기에 맞춰 통째로 확대/축소한다.
+// 가운데 1000폭의 농구 코트가 분석실이고, 양옆에 토론실·휴게실(왼쪽)과 결정실(오른쪽)이 룸으로 붙는다.
+const W = 1500;
 const H = 600;
+const CX = 250; // 코트가 시작하는 x
 
 // 에이전트 id는 백엔드 파이프라인과 같다.
 const AGENTS = {
@@ -21,22 +23,22 @@ const AGENTS = {
 };
 const ORDER = Object.keys(AGENTS);
 
-// 자리(서 있는 캐릭터의 왼쪽 위 좌표). 책상 7개, 대변인 둘은 토론 탁자 양옆.
+// 자리(서 있는 캐릭터의 왼쪽 위 좌표). 분석관 5명은 코트 위 책상, 대변인 둘은 토론실 탁자 양옆, 수석과 리스크는 결정실.
 const HOME = {
-  stats: { x: 60, y: 110 }, depth: { x: 220, y: 110 }, injury: { x: 380, y: 110 },
-  schedule: { x: 540, y: 110 }, matchup: { x: 700, y: 110 },
-  home_advocate: { x: 285, y: 300 }, away_advocate: { x: 505, y: 300 },
-  chief: { x: 700, y: 400 }, risk: { x: 860, y: 400 },
+  stats: { x: CX + 155, y: 110 }, depth: { x: CX + 315, y: 110 }, injury: { x: CX + 475, y: 110 },
+  schedule: { x: CX + 635, y: 110 }, matchup: { x: CX + 795, y: 110 },
+  home_advocate: { x: 30, y: 150 }, away_advocate: { x: 170, y: 150 },
+  chief: { x: 1330, y: 180 }, risk: { x: 1330, y: 360 },
 };
 const DESKS = ["stats", "depth", "injury", "schedule", "matchup", "chief", "risk"];
 
 // 한가할 때 들르는 곳과 거기서 하는 말. 숫자나 승부 예측은 넣지 않는다.
 const SPOTS = [
-  { x: 30, y: 480, lines: ["커피 한 잔 어때요?", "에스프레소 한 잔 더"] },
-  { x: 100, y: 480, lines: ["물 한 잔 하고 올게요", "머리 좀 식히고 올게요"] },
-  { x: 880, y: 150, lines: ["창밖 구경 중이에요", "오늘도 경기 많네요"] },
-  { x: 920, y: 300, lines: ["화분에 물 줄 시간이네요"] },
-  { x: 410, y: 440, lines: ["잠깐 스트레칭", "걸으면서 생각 정리 중"] },
+  { x: 30, y: 465, lines: ["커피 한 잔 어때요?", "에스프레소 한 잔 더"] },
+  { x: 110, y: 465, lines: ["물 한 잔 하고 올게요", "머리 좀 식히고 올게요"] },
+  { x: CX + 860, y: 150, lines: ["창밖 구경 중이에요", "오늘도 경기 많네요"] },
+  { x: CX + 920, y: 290, lines: ["화분에 물 줄 시간이네요"] },
+  { x: CX + 410, y: 440, lines: ["잠깐 스트레칭", "걸으면서 생각 정리 중"] },
 ];
 const VISIT = ["뭐 보고 계세요?", "그 지표 저도 볼게요", "점심 뭐 드실래요?", "오늘 경기 어때요?"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -169,6 +171,7 @@ function Verdict({ report, final, shown }) {
   if (!pred) return <div className="verdict"><div className="v-label">최종 판정</div><div className="v-wait">판정 대기 중</div></div>;
   const trail = report?.probability_trail;
   const g = report?.game;
+  const m = report?.model;
   return (
     <div className="verdict">
       <div className="v-label">최종 판정</div>
@@ -186,7 +189,13 @@ function Verdict({ report, final, shown }) {
             <dt>모델 (코드)</dt><dd>{pct(trail.model_home_prob)}</dd>
             <dt>수석 조정</dt><dd>{trail.chief_adjustment_pp >= 0 ? "+" : ""}{trail.chief_adjustment_pp}%p</dd>
             <dt>리스크 축소</dt><dd>{pct(trail.risk_shrink)}</dd>
-            <dt>홈 승률 (최종)</dt><dd className="strong">{pct(trail.final_home_prob)}</dd>
+            <dt>홈 승률</dt><dd className="strong">{pct(trail.final_home_prob)}</dd>
+            {m?.expected_total != null && (
+              <>
+                <dt>예상 스코어</dt><dd>{g.away} {m.expected_away_pts} - {m.expected_home_pts} {g.home}</dd>
+                <dt>예상 총점</dt><dd>{m.expected_total}</dd>
+              </>
+            )}
           </dl>
         </>
       )}
@@ -273,14 +282,14 @@ function Note({ id, text, report }) {
 const STATUS_KO = { hit: "적중", miss: "빗나감", pending: "대기", rescheduled: "일정 변경" };
 
 // 고정 크기(W x H) 장면을 담긴 영역에 맞춰 비율을 유지한 채 확대/축소한다.
-function Stage({ children }) {
+function Stage({ children, overlay }) {
   const ref = useRef(null);
-  const [s, setS] = useState({ k: 1, x: 0, y: 0 });
+  const [s, setS] = useState({ k: 1, x: 0 });
   useEffect(() => {
     const el = ref.current;
     const fit = () => {
       const k = Math.min(el.clientWidth / W, el.clientHeight / H);
-      setS({ k, x: (el.clientWidth - W * k) / 2, y: (el.clientHeight - H * k) / 2 });
+      setS({ k, x: (el.clientWidth - W * k) / 2 });
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -289,7 +298,8 @@ function Stage({ children }) {
   }, []);
   return (
     <div className="stage" ref={ref}>
-      <div className="world" style={{ transform: `scale(${s.k})`, left: s.x, top: s.y }}>{children}</div>
+      <div className="world" style={{ transform: `scale(${s.k})`, left: s.x }}>{children}</div>
+      {overlay}
     </div>
   );
 }
@@ -343,6 +353,11 @@ export default function Office({ job, version, onOpen }) {
   // 작업이 끝났거나 저장된 예측을 보는 중이면 자리를 떠나 돌아다닌다. 발언은 캐릭터를 눌러 본다.
   const settled = live ? !!job.report : !play;
   const typed = !!live || !!play;
+  const m = report?.model;
+  // 판정이 나오면 벽의 간판이 모델 예상 스코어보드로 바뀐다. 이전 예측에는 값이 없어 그대로 둔다.
+  const board = m?.expected_total != null && report.game
+    ? `${report.game.away} ${m.expected_away_pts}  :  ${m.expected_home_pts} ${report.game.home}  · 예상 총점 ${m.expected_total}`
+    : null;
   const predId = live ? job.predictionId : replay?.id;
   const title = live ? job.key : replay ? `${replay.away}@${replay.home} ${replay.date_et}` : "";
   const phase = live ? job.error || job.phase : play ? "재생 중" : replay ? "저장된 예측" : "";
@@ -361,6 +376,7 @@ export default function Office({ job, version, onOpen }) {
   };
 
   const tape = saved
+    .filter((p) => p.status !== "pending")
     .slice(0, 12)
     .map((p) => `${p.away}@${p.home}  ${p.winner} 예측  ${p.home_score != null ? `${p.away_score}-${p.home_score}  ` : ""}${STATUS_KO[p.status]}`);
 
@@ -389,24 +405,22 @@ export default function Office({ job, version, onOpen }) {
             </>
           )}
         </div>
-        <div className="clocks">
-          <div><span>ET</span>{et}</div>
-          <div><span>KST</span>{kst}</div>
-        </div>
       </div>
 
       <div className="office">
-        <Stage>
-          <Scenery agents={agents} />
+        <div className="main-col">
+        <Stage overlay={<div className="clocks"><div><span>ET</span>{et}</div><div><span>KST</span>{kst}</div></div>}>
+          <Scenery agents={agents} board={verdictShown ? board : null} />
           {ORDER.map((id) => (
             <Agent key={id} id={id} status={agents[id]?.status || "idle"} text={agents[id]?.text} settled={settled}
                    typed={typed} pinned={pinned === id} onPin={(k) => setPinned((c) => (c === k ? null : k))} />
           ))}
         </Stage>
+        {predId && <div className="ask-bar"><Ask key={predId} id={predId} compact /></div>}
+        </div>
         <div className="side">
           <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
           <Note id={pinned} text={pinned && agents[pinned]?.text} report={report} />
-          {predId && <div className="ask-box"><Ask key={predId} id={predId} /></div>}
         </div>
       </div>
       <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
@@ -425,35 +439,38 @@ export default function Office({ job, version, onOpen }) {
 }
 
 function Eq({ on }) {
-  return <span className={`eq${on ? " on" : ""}`}><b /><b /><b /><b /></span>;
+  return on ? <span className="eq on"><b /><b /><b /><b /></span> : null;
 }
 
 // 바닥, 벽, 책상, 소품. 캐릭터 뒤에 깔리는 배경이다.
-function Scenery({ agents }) {
+function Scenery({ agents, board }) {
   const working = (ids) => ids.some((id) => agents[id]?.status === "working");
   return (
     <>
-      <div className="wall"><span className="sign">ANALYSIS COURT</span></div>
-      <Window left={70} />
-      <Window left={860} />
+      <div className="wall" style={{ left: CX }}><span className={board ? "sign score" : "sign"}>{board || "ANALYSIS COURT"}</span></div>
+      <Window left={CX + 70} />
+      <Window left={CX + 860} />
 
-      <Court />
-      <div className="rug lounge" style={{ left: 14, top: 420, width: 240, height: 160 }} />
+      <div className="frame" style={{ left: CX }}><Court /></div>
+      <div className="label" style={{ left: CX + 14, top: 56 }}>분석실 <Eq on={working(["stats", "depth", "injury", "schedule", "matchup"])} /></div>
 
-      <div className="label" style={{ left: 14, top: 56 }}>분석실 <Eq on={working(["stats", "depth", "injury", "schedule", "matchup"])} /></div>
-      <div className="label" style={{ left: 246, top: 262 }}>토론실 <Eq on={working(["home_advocate", "away_advocate"])} /></div>
-      <div className="label" style={{ left: 666, top: 358 }}>결정실 <Eq on={working(["chief", "risk"])} /></div>
-      <div className="label" style={{ left: 20, top: 398 }}>휴게실</div>
+      {/* 코트 바깥 룸: 코트 쪽 면은 열어 둔다 */}
+      <div className="room left" style={{ left: 8, top: 60, width: 232, height: 244 }} />
+      <div className="room left" style={{ left: 8, top: 314, width: 232, height: 276 }} />
+      <div className="room right" style={{ left: 1260, top: 60, width: 232, height: 530 }} />
+      <div className="label" style={{ left: 16, top: 68 }}>토론실 <Eq on={working(["home_advocate", "away_advocate"])} /></div>
+      <div className="label" style={{ left: 16, top: 322 }}>휴게실</div>
+      <div className="label" style={{ left: 1268, top: 68 }}>결정실 <Eq on={working(["chief", "risk"])} /></div>
 
-      <div className="table" style={{ left: 350, top: 336 }}>
+      <div className="table v" style={{ left: 100, top: 160 }}>
         <i className="mug m1"><u /><u /></i>
-        <i className="mug m2"><u /><u /></i>
       </div>
-
-      <div className="coffee" style={{ left: 28, top: 428 }}><i /><u /><u /></div>
-      <div className="cooler" style={{ left: 98, top: 424 }}><i /></div>
-      <div className="plant" style={{ left: 940, top: 195 }} />
-      <div className="plant" style={{ left: 20, top: 195 }} />
+      <div className="coffee" style={{ left: 30, top: 412 }}><i /><u /><u /></div>
+      <div className="cooler" style={{ left: 110, top: 408 }}><i /></div>
+      <div className="plant" style={{ left: 190, top: 520 }} />
+      <div className="plant" style={{ left: 1440, top: 520 }} />
+      <div className="plant" style={{ left: CX + 20, top: 195 }} />
+      <div className="plant" style={{ left: CX + 940, top: 195 }} />
 
       {DESKS.map((id) => (
         <div key={id} className={`desk${agents[id]?.status === "working" ? " active" : ""}`}

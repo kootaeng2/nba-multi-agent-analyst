@@ -43,6 +43,12 @@ export default function Detail({ id, onBack }) {
         {p.home_score != null && <> · 실제 {p.away_score} - {p.home_score} ({p.status === "hit" ? "적중" : p.status === "miss" ? "빗나감" : p.status})</>}
       </p>
 
+      {r.model?.expected_total != null && (
+        <p className="muted">
+          모델 예상 스코어 {p.away} {r.model.expected_away_pts} - {p.home} {r.model.expected_home_pts} (총 {r.model.expected_total}점)
+        </p>
+      )}
+
       <h3>확률 흐름 (홈 승률)</h3>
       <table className="trail">
         <tbody>
