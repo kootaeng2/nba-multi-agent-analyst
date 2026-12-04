@@ -20,7 +20,7 @@
 .clocks span { display: block; font-size: 11px; color: var(--muted); }
 
 /* 화면 높이에 맞춰 한 번에 보이도록 한다. */
-.office { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; height: calc(100vh - 290px); min-height: 440px; }
+.office { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; height: calc(100vh - 330px); min-height: 440px; }
 .stage { position: relative; overflow: hidden; background: #ece8dc; border: 1px solid var(--ink); min-width: 0; }
 .world {
   position: absolute;

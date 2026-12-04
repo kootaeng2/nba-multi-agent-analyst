@@ -113,4 +113,4 @@ details p, details ul { margin: 8px 0 4px; }
 }
 
 select { font: inherit; margin-left: 8px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--ink); }
-.page.wide { max-width: 1240px; }
+.page.wide { max-width: 1800px; }
