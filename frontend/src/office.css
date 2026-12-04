@@ -240,3 +240,11 @@
 html:has(.dm.pip) body { margin: 0; background: var(--panel); }
 .dm-tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 .dm-tabs .tab:disabled { opacity: 0.4; cursor: default; }
+/* PiP는 창이 작게 열리는 일이 많아서 위쪽 여백과 글자를 줄여 스크롤이 덜 생기게 한다 */
+.dm.pip .dm-h { padding: 6px 12px; }
+.dm.pip .dm-votes { padding: 4px 12px; gap: 4px 8px; }
+.dm.pip .dm-who { padding: 6px 14px 4px; }
+.dm.pip .dm-sp { zoom: 0.65; }
+.dm.pip .dm-list { gap: 6px; padding: 8px 12px; }
+.dm.pip .msg { padding: 4px 10px 6px; font-size: 12px; line-height: 1.45; }
+.dm.pip .dm-tip { display: none; }

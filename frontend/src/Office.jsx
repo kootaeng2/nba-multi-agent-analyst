@@ -311,7 +311,7 @@ export default function Office({ job, version, onOpen }) {
   const openDebate = async () => {
     if (pipWin || !("documentPictureInPicture" in window)) return setDebateOpen(true);
     try {
-      const w = await documentPictureInPicture.requestWindow({ width: 1000, height: 720 });
+      const w = await documentPictureInPicture.requestWindow({ width: 1000, height: 920 });
       w.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
       for (const sheet of document.styleSheets) {
         const el = w.document.createElement("style");
