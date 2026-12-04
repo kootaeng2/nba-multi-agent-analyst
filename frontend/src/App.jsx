@@ -1,11 +1,14 @@
 import { useState } from "react";
 import Games from "./Games.jsx";
+import Office from "./Office.jsx";
 import History from "./History.jsx";
 import Accuracy from "./Accuracy.jsx";
 import Detail from "./Detail.jsx";
+import { useJob } from "./useJob.js";
 
 const TABS = [
   ["games", "경기"],
+  ["office", "사무실"],
   ["history", "예측 이력"],
   ["accuracy", "정확도"],
 ];
@@ -15,14 +18,19 @@ export default function App() {
   const [openId, setOpenId] = useState(null);
   // 예측이 새로 저장되면 이력 화면이 다시 불러오도록 키를 올린다.
   const [version, setVersion] = useState(0);
+  const { job, start, busy } = useJob(() => setVersion((v) => v + 1));
 
   const show = (id) => {
     setOpenId(id);
     setTab("history");
   };
+  const run = (date, home, away) => {
+    start(date, home, away);
+    setTab("office");
+  };
 
   return (
-    <div className="page">
+    <div className={tab === "office" ? "page wide" : "page"}>
       <header>
         <h1>NBA Analyst</h1>
         <nav>
@@ -35,7 +43,8 @@ export default function App() {
       </header>
 
       <main>
-        {tab === "games" && <Games onSaved={() => setVersion((v) => v + 1)} onOpen={show} version={version} />}
+        {tab === "games" && <Games onRun={run} busy={busy} onOpen={show} version={version} />}
+        {tab === "office" && <Office job={job} version={version} onOpen={show} />}
         {tab === "history" &&
           (openId ? (
             <Detail id={openId} onBack={() => setOpenId(null)} />

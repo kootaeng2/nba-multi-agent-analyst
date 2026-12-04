@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, kst, pct, watchJob } from "./api.js";
-
-const PHASES = { data: "데이터 수집", analysis: "분석관 보고", debate: "토론", decision: "수석 분석관 결정", risk: "리스크 점검" };
+import { api, kst, pct } from "./api.js";
 
 // 서버가 날짜를 ET 기준으로 계산하므로, 입력이 비어 있으면 서버 기본값(오늘 ET)을 쓴다.
-export default function Games({ onSaved, onOpen, version }) {
+export default function Games({ onRun, busy, onOpen, version }) {
   const [day, setDay] = useState("");
   const [data, setData] = useState(null);
-  const [saved, setSaved] = useState({}); // game_id -> 가장 최근 예측 id
+  const [saved, setSaved] = useState({}); // game_id -> 가장 최근 예측
   const [error, setError] = useState("");
-  const [job, setJob] = useState(null); // {key, phase, log, error, predictionId}
 
   useEffect(() => {
     setError("");
@@ -22,34 +19,6 @@ export default function Games({ onSaved, onOpen, version }) {
       })
       .catch((e) => setError(e.message));
   }, [day, version]);
-
-  const run = async (g) => {
-    const key = `${g.away}@${g.home}`;
-    setJob({ key, phase: "대기 중", log: [], error: "", predictionId: null });
-    try {
-      const started = await api.predict(data.date_et, g.home, g.away);
-      watchJob(
-        started.job_id,
-        (ev) =>
-          setJob((j) => {
-            if (!j) return j;
-            if (ev.type === "phase") return { ...j, phase: PHASES[ev.phase] || ev.phase };
-            if (ev.type === "agent_message") return { ...j, log: [...j.log, ev] };
-            if (ev.type === "error") return { ...j, error: ev.message };
-            if (ev.type === "saved") {
-              onSaved();
-              return { ...j, phase: "저장됨", predictionId: ev.prediction_id };
-            }
-            return j;
-          }),
-        () => {},
-      );
-    } catch (e) {
-      setJob((j) => ({ ...j, error: e.message }));
-    }
-  };
-
-  const busy = job && !job.error && !job.predictionId;
 
   return (
     <section>
@@ -85,7 +54,7 @@ export default function Games({ onSaved, onOpen, version }) {
             </div>
             <div className="act">
               {g.predictable ? (
-                <button disabled={busy} onClick={() => run(g)}>
+                <button disabled={busy} onClick={() => onRun(data.date_et, g.home, g.away)}>
                   {p ? "다시 예측" : "예측 실행"}
                 </button>
               ) : (
@@ -95,28 +64,6 @@ export default function Games({ onSaved, onOpen, version }) {
           </div>
         );
       })}
-
-      {job && (
-        <div className="panel">
-          <div className="panel-head">
-            <strong>{job.key}</strong>
-            <span className={job.error ? "error" : "muted"}>{job.error || job.phase}</span>
-            {job.predictionId && (
-              <button className="link" onClick={() => onOpen(job.predictionId)}>
-                결과 보기
-              </button>
-            )}
-          </div>
-          <ul className="log">
-            {job.log.map((ev, i) => (
-              <li key={i}>
-                <span className="who">{ev.name}</span>
-                {ev.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

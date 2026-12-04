@@ -163,7 +163,7 @@ backend/
 │  └─ api/        FastAPI (REST + WebSocket)
 ├─ scripts/       predict · track · calibrate · depth_report · game_context
 └─ tests/
-frontend/         Vite + React (경기, 예측 이력, 상세, 정확도 화면)
+frontend/         Vite + React (경기, 픽셀 사무실, 예측 이력, 상세, 정확도 화면)
 ```
 
 ## 현황과 한계
@@ -171,7 +171,7 @@ frontend/         Vite + React (경기, 예측 이력, 상세, 정확도 화면)
 - [x] 데이터 수집, 뎁스·부상·일정 분석, 승률 모델
 - [x] 멀티 에이전트 파이프라인과 grounding 검사
 - [x] REST/WebSocket API, 예측 이력 저장, 정확도 채점
-- [x] 프런트엔드 (경기 목록·예측 실행, 이력, 상세, 정확도)
+- [x] 프런트엔드 (경기 목록·예측 실행, 픽셀 사무실 실시간 뷰, 이력, 상세, 정확도)
 - [ ] 예측 이력 기반 모델 보정
 
 `INJURY_EFFECT_SCALE`과 `FATIGUE_POINTS_PER_UNIT`은 아직 예측 이력으로 보정되지 않은 임시 값입니다.
