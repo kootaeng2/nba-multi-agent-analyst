@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { api, pct } from "./api.js";
 import Sprite from "./Sprite.jsx";
 
+// 사무실 한 층을 1000x600 좌표로 그리고, 화면 크기에 맞춰 통째로 확대/축소한다.
+const W = 1000;
+const H = 600;
+
 // 에이전트 id는 백엔드 파이프라인과 같다.
 const AGENTS = {
   stats: { name: "스탯 분석관", role: "레이팅", look: { style: "short", hair: "#3b2a1e", shirt: "#5b7f95" } },
@@ -14,27 +18,37 @@ const AGENTS = {
   chief: { name: "수석 분석관", role: "최종 결정", look: { style: "short", hair: "#c9c4b8", shirt: "#2a2a28", tie: "#d6b240" } },
   risk: { name: "리스크 체커", role: "신뢰도", look: { style: "cap", accent: "#e0842b", shirt: "#8a8a82" } },
 };
+const ORDER = Object.keys(AGENTS);
 
-const ROOMS = [
-  { key: "analysis", title: "분석실", ids: ["stats", "depth", "injury", "schedule", "matchup"] },
-  { key: "debate", title: "토론실", ids: ["home_advocate", "away_advocate"] },
-  { key: "decision", title: "결정실", ids: ["chief", "risk"] },
-];
-
-// 한가할 때 나오는 잡담. 숫자나 승부 예측은 넣지 않는다.
-const CHATTER = {
-  stats: ["넷 레이팅은 거짓말을 안 해요", "오늘은 어떤 경기부터 볼까요"],
-  depth: ["벤치가 두꺼운 팀이 오래 가죠", "로테이션 점검 끝났습니다"],
-  injury: ["부상 리포트는 15분마다 올라와요", "Questionable이 제일 신경 쓰여요"],
-  schedule: ["백투백이면 다리가 무겁죠", "이동 거리도 체력입니다"],
-  matchup: ["Four Factors 보는 중이에요", "맞대결 기록은 참고만 합시다"],
-  home_advocate: ["홈 팬들이 든든하죠", "홈코트 이점은 무시 못 해요"],
-  away_advocate: ["원정 승리도 충분히 가능합니다", "로드 트립 정신력을 보세요"],
-  chief: ["커피 한 잔 어때요?", "근거 세 가지만 정리해 주세요"],
-  risk: ["표본이 작으면 확률을 줄이겠습니다", "데이터는 항상 의심부터"],
+// 자리(서 있는 캐릭터의 왼쪽 위 좌표). 책상 7개, 대변인 둘은 토론 탁자 양옆.
+const HOME = {
+  stats: { x: 60, y: 110 }, depth: { x: 220, y: 110 }, injury: { x: 380, y: 110 },
+  schedule: { x: 540, y: 110 }, matchup: { x: 700, y: 110 },
+  home_advocate: { x: 285, y: 300 }, away_advocate: { x: 505, y: 300 },
+  chief: { x: 700, y: 400 }, risk: { x: 860, y: 400 },
 };
+const DESKS = ["stats", "depth", "injury", "schedule", "matchup", "chief", "risk"];
 
-const ORDER = ["stats", "depth", "injury", "schedule", "matchup", "home_advocate", "away_advocate", "chief", "risk"];
+// 한가할 때 들르는 곳과 거기서 하는 말. 숫자나 승부 예측은 넣지 않는다.
+const SPOTS = [
+  { x: 30, y: 480, lines: ["커피 한 잔 어때요?", "에스프레소 한 잔 더"] },
+  { x: 100, y: 480, lines: ["물 한 잔 하고 올게요", "머리 좀 식히고 올게요"] },
+  { x: 880, y: 150, lines: ["창밖 구경 중이에요", "오늘도 경기 많네요"] },
+  { x: 920, y: 300, lines: ["화분에 물 줄 시간이네요"] },
+  { x: 410, y: 440, lines: ["잠깐 스트레칭", "걸으면서 생각 정리 중"] },
+];
+const VISIT = ["뭐 보고 계세요?", "그 지표 저도 볼게요", "점심 뭐 드실래요?", "오늘 경기 어때요?"];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+function pickSpot(id) {
+  if (Math.random() < 0.4) {
+    const other = pick(ORDER.filter((k) => k !== id));
+    const h = HOME[other];
+    return { x: h.x + (Math.random() < 0.5 ? 60 : -60), y: h.y + 20, line: pick(VISIT) };
+  }
+  const s = pick(SPOTS);
+  return { x: s.x, y: s.y, line: pick(s.lines) };
+}
 
 function useClock(zone) {
   const fmt = () => new Date().toLocaleTimeString("en-GB", { timeZone: zone, hour12: false });
@@ -58,31 +72,71 @@ function useTyped(text, enabled) {
   return { out: text.slice(0, n), talking: n < text.length };
 }
 
-function Agent({ id, state, typed, chatter }) {
+// 한 명의 캐릭터. 일하는 중이면 책상에 앉고, 한가하면 돌아다닌다.
+function Agent({ id, status, text, settled, typed, pinned, onPin }) {
   const a = AGENTS[id];
-  const { status = "idle", text = "" } = state || {};
-  const { out, talking } = useTyped(text, typed && status === "done");
-  const idx = ORDER.indexOf(id);
-  const chat = status === "idle" && chatter?.id === id ? chatter.text : "";
+  const home = HOME[id];
+  const [p, setP] = useState({ x: home.x, y: home.y, face: 1, walking: false, dur: 0, line: "" });
+  const posRef = useRef({ x: home.x, y: home.y });
+  const timers = useRef([]);
+  const atDesk = status === "working" || (status === "done" && !settled);
+
+  const clear = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+  const walk = (to, speed, then) => {
+    const from = posRef.current;
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    if (dist < 4) return then && then();
+    const dur = dist / speed;
+    posRef.current = { x: to.x, y: to.y };
+    setP((q) => ({ ...q, x: to.x, y: to.y, face: to.x < from.x ? -1 : 1, walking: true, dur, line: "" }));
+    later(() => {
+      setP((q) => ({ ...q, walking: false }));
+      then && then();
+    }, dur * 1000);
+  };
+
+  useEffect(() => {
+    clear();
+    if (atDesk) {
+      walk(home, 170);
+      return clear;
+    }
+    const visit = () => {
+      const s = pickSpot(id);
+      walk(s, 70, () => {
+        setP((q) => ({ ...q, line: s.line }));
+        later(() => {
+          setP((q) => ({ ...q, line: "" }));
+          walk(home, 70, () => later(visit, 2000 + Math.random() * 5000));
+        }, 3600 + Math.random() * 2000);
+      });
+    };
+    later(visit, 800 + Math.random() * 4000);
+    return clear;
+  }, [atDesk]);
+
+  const seated = atDesk && !p.walking;
+  const { out, talking } = useTyped(text || "", typed && seated && status === "done");
 
   let bubble = null;
-  if (status === "working") bubble = <div className="bubble pop"><span className="dots">분석 중</span></div>;
-  else if (status === "done") bubble = <div className="bubble pop" title={text}>{out}</div>;
-  else if (chat) bubble = <div className="bubble pop chat">{chat}</div>;
+  if (status === "working" && seated) bubble = <div className="bubble pop"><span className="dots">분석 중</span></div>;
+  else if (status === "done" && (seated || pinned)) bubble = <div className="bubble pop" title={text}>{seated && typed ? out : text}</div>;
+  else if (p.line) bubble = <div className="bubble pop chat">{p.line}</div>;
 
+  const cls = ["agent", status, p.walking ? "walking" : "", seated ? "seated" : "", talking ? "talking" : "", status === "done" ? "clickable" : ""].join(" ");
   return (
-    <div className={`agent ${status}${talking ? " talking" : ""}`}>
-      <div className="bubble-slot">{bubble}</div>
-      <div className="sprite">
-        <Sprite look={a.look} delay={(idx % 5) * 0.7} />
-        {status === "working" && (
-          <>
-            <i className="spark s1" /><i className="spark s2" /><i className="spark s3" />
-          </>
-        )}
+    <div className={cls}
+         style={{ left: p.x, top: p.y, transition: p.walking ? `left ${p.dur}s linear, top ${p.dur}s linear` : "none" }}>
+      <div className="body" style={{ "--face": p.face }} onClick={() => status === "done" && onPin(id)}>
+        <Sprite look={a.look} delay={(ORDER.indexOf(id) % 5) * 0.7} />
+        {status === "working" && seated && <><i className="spark s1" /><i className="spark s2" /><i className="spark s3" /></>}
       </div>
+      <div className="say">{bubble}</div>
       <div className="plate">{a.name}</div>
-      <div className="badge">{a.role}</div>
     </div>
   );
 }
@@ -101,13 +155,13 @@ function agentsFromReport(r) {
 
 // 재생: 실제 진행처럼 순서대로 일하고 말하게 한다. [시작 ms, 끝 ms, id]
 const SCRIPT = [
-  ...["stats", "depth", "injury", "schedule", "matchup"].map((id, i) => [200 + i * 150, 2400 + i * 700, id]),
-  [5600, 8200, "home_advocate"],
-  [5800, 9400, "away_advocate"],
-  [10000, 13000, "chief"],
-  [13400, 16000, "risk"],
+  ...["stats", "depth", "injury", "schedule", "matchup"].map((id, i) => [200 + i * 150, 3600 + i * 700, id]),
+  [7000, 9600, "home_advocate"],
+  [7200, 10800, "away_advocate"],
+  [11400, 14400, "chief"],
+  [14800, 17400, "risk"],
 ];
-const VERDICT_AT = 16400;
+const VERDICT_AT = 17800;
 
 function Verdict({ report, final, shown }) {
   const pred = shown ? report?.prediction || final : null;
@@ -144,12 +198,34 @@ function Verdict({ report, final, shown }) {
 
 const STATUS_KO = { hit: "적중", miss: "빗나감", pending: "대기", rescheduled: "일정 변경" };
 
+// 고정 크기(W x H) 장면을 담긴 영역에 맞춰 비율을 유지한 채 확대/축소한다.
+function Stage({ children }) {
+  const ref = useRef(null);
+  const [s, setS] = useState({ k: 1, x: 0, y: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    const fit = () => {
+      const k = Math.min(el.clientWidth / W, el.clientHeight / H);
+      setS({ k, x: (el.clientWidth - W * k) / 2, y: (el.clientHeight - H * k) / 2 });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="stage" ref={ref}>
+      <div className="world" style={{ transform: `scale(${s.k})`, left: s.x, top: s.y }}>{children}</div>
+    </div>
+  );
+}
+
 export default function Office({ job, version, onOpen }) {
   const [saved, setSaved] = useState([]);
   const [sel, setSel] = useState("live"); // "live" 또는 저장된 예측 id
   const [replay, setReplay] = useState(null);
   const [play, setPlay] = useState(null); // 재생 중: { states: {id: status}, verdict: bool }
-  const [chatter, setChatter] = useState(null);
+  const [pinned, setPinned] = useState(null);
   const timers = useRef([]);
   const et = useClock("America/New_York");
   const kst = useClock("Asia/Seoul");
@@ -178,6 +254,7 @@ export default function Office({ job, version, onOpen }) {
 
   useEffect(() => {
     stopPlay();
+    setPinned(null);
     if (sel === "live") return setReplay(null);
     api.prediction(sel).then(setReplay).catch(() => setReplay(null));
   }, [sel]);
@@ -189,43 +266,24 @@ export default function Office({ job, version, onOpen }) {
     : base;
   const report = live ? job.report : replay?.report;
   const verdictShown = live ? !!(job.final || job.report) : play ? play.verdict : !!replay;
+  // 작업이 끝났거나 저장된 예측을 보는 중이면 자리를 떠나 돌아다닌다. 발언은 캐릭터를 눌러 본다.
+  const settled = live ? !!job.report : !play;
   const typed = !!live || !!play;
   const title = live ? job.key : replay ? `${replay.away}@${replay.home} ${replay.date_et}` : "";
   const phase = live ? job.error || job.phase : play ? "재생 중" : replay ? "저장된 예측" : "";
-  const anyWorking = Object.values(agents).some((s) => s?.status === "working");
-
-  // 한가할 때만 가끔 한 명이 잡담을 한다.
-  useEffect(() => {
-    if (anyWorking) return setChatter(null);
-    let t1, t2;
-    const loop = () => {
-      t1 = setTimeout(() => {
-        const idle = ORDER.filter((id) => (agents[id]?.status || "idle") === "idle");
-        const pool = idle.length ? idle : ORDER;
-        const id = pool[Math.floor(Math.random() * pool.length)];
-        const lines = CHATTER[id];
-        setChatter({ id, text: lines[Math.floor(Math.random() * lines.length)] });
-        t2 = setTimeout(() => setChatter(null), 3600);
-        loop();
-      }, 5000 + Math.random() * 5000);
-    };
-    loop();
-    return () => (clearTimeout(t1), clearTimeout(t2));
-  }, [anyWorking, sel]);
+  const busy = Object.values(agents).some((s) => s?.status === "working");
 
   const startPlay = () => {
     stopPlay();
+    setPinned(null);
     setPlay({ states: {}, verdict: false });
     const set = (id, s) => setPlay((p) => p && { ...p, states: { ...p.states, [id]: s } });
     for (const [from, to, id] of SCRIPT) {
       timers.current.push(setTimeout(() => set(id, "working"), from), setTimeout(() => set(id, "done"), to));
     }
     timers.current.push(setTimeout(() => setPlay((p) => p && { ...p, verdict: true }), VERDICT_AT));
-    timers.current.push(setTimeout(() => setPlay(null), VERDICT_AT + 800));
+    timers.current.push(setTimeout(() => setPlay(null), VERDICT_AT + 1500));
   };
-
-  const phaseKey = live ? job.phase : "";
-  const roomBusy = (room) => room.ids.some((id) => agents[id]?.status === "working");
 
   const tape = saved
     .slice(0, 12)
@@ -235,7 +293,7 @@ export default function Office({ job, version, onOpen }) {
     <section className="floor-root">
       <div className="hud">
         <div className="hud-title">
-          <span className={`live-dot${anyWorking || live ? " on" : ""}`} /> NBA ANALYST FLOOR
+          <span className={`live-dot${busy ? " on" : ""}`} /> NBA ANALYST FLOOR
         </div>
         <div className="hud-mid">
           <label>
@@ -262,28 +320,17 @@ export default function Office({ job, version, onOpen }) {
         </div>
       </div>
 
-      {!live && !replay && <p className="muted">저장된 예측이 없습니다. 경기 탭에서 예측을 실행하면 여기서 진행 과정을 볼 수 있습니다.</p>}
-
-      <div className="office" data-phase={phaseKey}>
-        <div className="rooms">
-          {ROOMS.map((room) => (
-            <div className={`room ${room.key}`} key={room.key}>
-              <div className="room-title">
-                {room.title}
-                <span className={`eq${roomBusy(room) ? " on" : ""}`}><b /><b /><b /><b /></span>
-              </div>
-              {room.key === "decision" && <Window />}
-              {room.key === "debate" && <Table />}
-              <div className="desks" style={{ gridTemplateColumns: `repeat(${room.ids.length}, 1fr)` }}>
-                {room.ids.map((id) => (
-                  <Agent key={id} id={id} state={agents[id]} typed={typed} chatter={chatter} />
-                ))}
-              </div>
-            </div>
+      <div className="office">
+        <Stage>
+          <Scenery agents={agents} />
+          {ORDER.map((id) => (
+            <Agent key={id} id={id} status={agents[id]?.status || "idle"} text={agents[id]?.text} settled={settled}
+                   typed={typed} pinned={pinned === id} onPin={(k) => setPinned((c) => (c === k ? null : k))} />
           ))}
-        </div>
+        </Stage>
         <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
       </div>
+      <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
 
       {tape.length > 0 && (
         <div className="tape" aria-label="최근 예측 결과">
@@ -298,10 +345,51 @@ export default function Office({ job, version, onOpen }) {
   );
 }
 
-// 소품: 결정실 창문(스카이라인), 토론실 탁자와 커피.
-function Window() {
+function Eq({ on }) {
+  return <span className={`eq${on ? " on" : ""}`}><b /><b /><b /><b /></span>;
+}
+
+// 바닥, 벽, 책상, 소품. 캐릭터 뒤에 깔리는 배경이다.
+function Scenery({ agents }) {
+  const working = (ids) => ids.some((id) => agents[id]?.status === "working");
   return (
-    <svg className="window" viewBox="0 0 24 16" width="96" height="64" shapeRendering="crispEdges" aria-hidden="true">
+    <>
+      <div className="wall"><span className="sign">NBA ANALYST FLOOR</span></div>
+      <Window left={70} />
+      <Window left={860} />
+
+      <div className="rug" style={{ left: 240, top: 285, width: 400, height: 170 }} />
+      <div className="rug" style={{ left: 660, top: 380, width: 320, height: 170 }} />
+      <div className="rug lounge" style={{ left: 14, top: 420, width: 240, height: 160 }} />
+
+      <div className="label" style={{ left: 14, top: 56 }}>분석실 <Eq on={working(["stats", "depth", "injury", "schedule", "matchup"])} /></div>
+      <div className="label" style={{ left: 246, top: 262 }}>토론실 <Eq on={working(["home_advocate", "away_advocate"])} /></div>
+      <div className="label" style={{ left: 666, top: 358 }}>결정실 <Eq on={working(["chief", "risk"])} /></div>
+      <div className="label" style={{ left: 20, top: 398 }}>휴게실</div>
+
+      <div className="table" style={{ left: 350, top: 336 }}>
+        <i className="mug m1"><u /><u /></i>
+        <i className="mug m2"><u /><u /></i>
+      </div>
+
+      <div className="coffee" style={{ left: 28, top: 428 }}><i /><u /><u /></div>
+      <div className="cooler" style={{ left: 98, top: 424 }}><i /></div>
+      <div className="plant" style={{ left: 930, top: 270 }} />
+      <div className="plant" style={{ left: 18, top: 290 }} />
+
+      {DESKS.map((id) => (
+        <div key={id} className={`desk${agents[id]?.status === "working" ? " active" : ""}`}
+             style={{ left: HOME[id].x - 25, top: HOME[id].y + 38 }}>
+          <i className="laptop"><b /></i>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function Window({ left }) {
+  return (
+    <svg className="window" style={{ left }} viewBox="0 0 24 16" width="96" height="64" shapeRendering="crispEdges" aria-hidden="true">
       <rect width="24" height="16" fill="#8fc2d9" />
       <rect x="17" y="2" width="3" height="3" fill="#f2dc7a" />
       <rect x="1" y="7" width="4" height="9" fill="#44505a" />
@@ -311,14 +399,5 @@ function Window() {
       <path d="M12 0v16M0 8h24" stroke="#5a4630" strokeWidth="1" />
       <rect width="24" height="16" fill="none" stroke="#5a4630" strokeWidth="1.5" />
     </svg>
-  );
-}
-
-function Table() {
-  return (
-    <div className="table" aria-hidden="true">
-      <i className="mug m1"><u /><u /></i>
-      <i className="mug m2"><u /><u /></i>
-    </div>
   );
 }
