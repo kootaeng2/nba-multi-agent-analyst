@@ -14,6 +14,18 @@
   background: var(--bg);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141413;
+  --panel: #1d1d1b;
+  --ink: #e8e6df;
+  --muted: #9a978d;
+  --line: #3a3a36;
+  --accent: #e8e6df;
+  --ok: #6fbf84;
+  --bad: #e0776b;
+}
+
 * { box-sizing: border-box; }
 body { margin: 0; }
 
@@ -114,3 +126,11 @@ details p, details ul { margin: 8px 0 4px; }
 
 select { font: inherit; margin-left: 8px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--ink); }
 .page.wide { max-width: 1800px; }
+
+.ask { display: flex; gap: 8px; margin: 8px 0; }
+.ask input { flex: 1; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); }
+.ask-item { border-left: 1px solid var(--line); padding-left: 10px; margin-bottom: 8px; }
+
+.theme { margin-left: 8px; padding: 3px 10px; font-size: 12px; align-self: center; }
+h1 .home { font: inherit; text-decoration: none; }
+h1 .home:hover { text-decoration: underline; }

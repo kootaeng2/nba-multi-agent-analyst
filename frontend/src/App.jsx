@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Games from "./Games.jsx";
 import Office from "./Office.jsx";
 import History from "./History.jsx";
@@ -15,6 +15,11 @@ const TABS = [
 
 export default function App() {
   const [tab, setTab] = useState("games");
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
   const [openId, setOpenId] = useState(null);
   // 예측이 새로 저장되면 이력 화면이 다시 불러오도록 키를 올린다.
   const [version, setVersion] = useState(0);
@@ -32,13 +37,18 @@ export default function App() {
   return (
     <div className={tab === "office" ? "page wide" : "page"}>
       <header>
-        <h1>NBA Analyst</h1>
+        <h1>
+          <button className="link home" onClick={() => { setTab("games"); setOpenId(null); }}>NBA Analyst</button>
+        </h1>
         <nav>
           {TABS.map(([key, label]) => (
             <button key={key} className={tab === key ? "tab on" : "tab"} onClick={() => setTab(key)}>
               {label}
             </button>
           ))}
+          <button className="theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? "라이트" : "다크"}
+          </button>
         </nav>
       </header>
 
