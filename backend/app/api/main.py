@@ -21,7 +21,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.agents.facts import GameFacts, build_game_facts
-from app.agents.llm import LLM, make_llm
+from app.agents import prompts
+from app.agents.grounding import ungrounded_numbers
+from app.agents.llm import LLM, LLMError, make_llm
 from app.agents.prompts import DISCLAIMER
 from app.analysis.depth import analyze_depth
 from app.clock import today_et
@@ -51,6 +53,7 @@ class Services:
     facts_builder: Callable[[NBAClient, str, str, date], GameFacts] = build_game_facts
     jobs: JobManager = field(default_factory=JobManager)
     nba_lock: threading.Lock = field(default_factory=threading.Lock)  # NBAClient throttles; not thread-safe
+    asks: dict[int, int] = field(default_factory=dict)  # questions per prediction; resets on restart
 
     async def nba(self, fn, *args):
         def locked():
@@ -63,6 +66,13 @@ class PredictRequest(BaseModel):
     date: date
     home: str = Field(pattern="^[A-Z]{3}$")
     away: str = Field(pattern="^[A-Z]{3}$")
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=300)
+
+
+MAX_ASKS_PER_PREDICTION = 5
 
 
 def prediction_row(p: Prediction, result: GameResult | None, counted: bool) -> dict:
@@ -198,6 +208,32 @@ def create_app(services_factory: Callable[[], Services] | None = None) -> FastAP
             raise HTTPException(404, "unknown prediction")
         counted = {x.id for x in latest_per_game(svc().store.predictions())}
         return prediction_row(p, svc().store.results().get(p.game_id), p.id in counted) | {"report": p.report}
+
+    @app.post("/api/predictions/{prediction_id}/ask")
+    async def ask(prediction_id: int, req: AskRequest):
+        s = svc()
+        p = s.store.get(prediction_id)
+        if p is None:
+            raise HTTPException(404, "unknown prediction")
+        if s.asks.get(prediction_id, 0) >= MAX_ASKS_PER_PREDICTION:
+            raise HTTPException(429, f"예측 하나당 질문은 {MAX_ASKS_PER_PREDICTION}회까지입니다")
+        s.asks[prediction_id] = s.asks.get(prediction_id, 0) + 1
+        facts = p.report["facts"]
+        user = prompts.ask_prompt(req.question, p.report)
+        llm = s.llm_factory()
+        try:
+            out = await llm.complete_json(system=prompts.system_prompt(facts), user=user,
+                                          schema=prompts.ASK_SCHEMA, effort="low")
+            # Numbers may come from FACTS or the stored report (probabilities live there).
+            known = {"facts": facts, "report": {k: v for k, v in p.report.items() if k != "facts"}}
+            if bad := ungrounded_numbers(out["answer"], known):
+                out = await llm.complete_json(system=prompts.system_prompt(facts),
+                                              user=prompts.grounding_retry_prompt(user, bad),
+                                              schema=prompts.ASK_SCHEMA, effort="low")
+                bad = ungrounded_numbers(out["answer"], known)
+        except LLMError as exc:
+            raise HTTPException(502, str(exc))
+        return {"answer": out["answer"], "ungrounded": bad, "asks_left": MAX_ASKS_PER_PREDICTION - s.asks[prediction_id]}
 
     @app.post("/api/results/update")
     async def refresh_results():

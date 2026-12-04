@@ -174,3 +174,15 @@ def risk_prompt(chief: dict, flags: list[dict]) -> str:
 def grounding_retry_prompt(original_user: str, bad: list[str]) -> str:
     return (f"{original_user}\n\n[수정 요청] 이전 답변에 FACTS에 없는 숫자가 있었습니다: {', '.join(bad)}. "
             "이 숫자들을 지우거나 FACTS에 있는 값으로 바꿔 다시 작성하세요.")
+
+
+ASK_SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}},
+              "required": ["answer"], "additionalProperties": False}
+
+
+def ask_prompt(question: str, report: dict) -> str:
+    """User asks about a stored prediction; answer only from its FACTS (system prompt) and report."""
+    body = {k: v for k, v in report.items() if k not in ("facts", "depth")}
+    return ("[사용자 질문] 아래 분석 리포트와 FACTS에 근거해서만 답하세요. 근거가 없으면 모른다고 답하세요. "
+            "확률은 리포트에 적힌 값만 인용하고 새로 계산하지 마세요. 5문장 이내로 답하세요.\n\n"
+            f"리포트:\n{json.dumps(body, ensure_ascii=False)}\n\n질문: {question}")

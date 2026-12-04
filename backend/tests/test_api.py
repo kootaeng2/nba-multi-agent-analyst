@@ -141,3 +141,24 @@ def test_results_update_route(make_client):
     c = make_client()
     events_of(c, c.post("/api/predictions", json=BODY).json()["job_id"])
     assert len(c.post("/api/results/update").json()["not_final"]) == 1
+
+
+class AskLLM(FakeLLM):
+    """Answers questions; the first answer carries a number that is in neither FACTS nor the report."""
+
+    async def complete_json(self, *, system, user, schema, effort):
+        if schema is not api.prompts.ASK_SCHEMA:
+            return await super().complete_json(system=system, user=user, schema=schema, effort=effort)
+        self.calls.append("ask")
+        return {"answer": "답변 라인업 9999" if "[수정 요청]" not in user else "답변"}
+
+
+def test_ask_answers_retries_ungrounded_and_limits(make_client):
+    c = make_client(llm=AskLLM)
+    pid = events_of(c, c.post("/api/predictions", json=BODY).json()["job_id"])[-1]["prediction_id"]
+    r = c.post(f"/api/predictions/{pid}/ask", json={"question": "왜 홈팀이 유리한가?"})
+    assert r.status_code == 200 and r.json()["answer"] == "답변" and r.json()["ungrounded"] == []
+    for _ in range(api.MAX_ASKS_PER_PREDICTION - 1):
+        c.post(f"/api/predictions/{pid}/ask", json={"question": "또 질문"})
+    assert c.post(f"/api/predictions/{pid}/ask", json={"question": "초과"}).status_code == 429
+    assert c.post("/api/predictions/999/ask", json={"question": "없는 예측"}).status_code == 404

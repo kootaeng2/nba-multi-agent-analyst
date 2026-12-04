@@ -10,6 +10,12 @@ export const api = {
   games: (day) => request(`/api/games${day ? `?day=${day}` : ""}`),
   predictions: (limit = 200) => request(`/api/predictions?limit=${limit}`),
   prediction: (id) => request(`/api/predictions/${id}`),
+  ask: (id, question) =>
+    request(`/api/predictions/${id}/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    }),
   accuracy: () => request("/api/accuracy"),
   updateResults: () => request("/api/results/update", { method: "POST" }),
   predict: (date, home, away) =>
