@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, pct } from "./api.js";
+import Ask from "./Ask.jsx";
 import Sprite from "./Sprite.jsx";
 
 // 사무실 한 층을 1000x600 좌표로 그리고, 화면 크기에 맞춰 통째로 확대/축소한다.
@@ -342,6 +343,7 @@ export default function Office({ job, version, onOpen }) {
   // 작업이 끝났거나 저장된 예측을 보는 중이면 자리를 떠나 돌아다닌다. 발언은 캐릭터를 눌러 본다.
   const settled = live ? !!job.report : !play;
   const typed = !!live || !!play;
+  const predId = live ? job.predictionId : replay?.id;
   const title = live ? job.key : replay ? `${replay.away}@${replay.home} ${replay.date_et}` : "";
   const phase = live ? job.error || job.phase : play ? "재생 중" : replay ? "저장된 예측" : "";
   const busy = Object.values(agents).some((s) => s?.status === "working");
@@ -404,6 +406,7 @@ export default function Office({ job, version, onOpen }) {
         <div className="side">
           <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
           <Note id={pinned} text={pinned && agents[pinned]?.text} report={report} />
+          {predId && <div className="ask-box"><Ask key={predId} id={predId} /></div>}
         </div>
       </div>
       <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
@@ -466,20 +469,22 @@ function Scenery({ agents }) {
 function Court() {
   const half = (flip) => (
     <g transform={flip ? "translate(1000 0) scale(-1 1)" : undefined}>
-      <rect x="14" y="252" width="170" height="140" fill="rgba(196,87,31,0.10)" />
+      <rect x="14" y="252" width="170" height="140" fill="#4a6a7e" fillOpacity="0.3" />
       <rect x="14" y="252" width="170" height="140" />
-      <path d="M184 272a50 50 0 0 1 0 100" strokeDasharray="6 5" />
+      <path d="M184 272a50 50 0 0 1 0 100" />
+      <path d="M184 272a50 50 0 0 0 0 100" strokeDasharray="5 6" />
       <path d="M14 134H92a190 190 0 0 1 0 376H14" />
-      <path d="M36 300v44" strokeWidth="5" />
-      <circle cx="50" cy="322" r="8" stroke="#c4571f" />
+      <path d="M14 300H34M14 344H34" />
+      <path d="M34 306v32" stroke="#1c1c1a" strokeWidth="4" />
+      <circle cx="48" cy="322" r="7" stroke="#c4571f" strokeWidth="2.5" />
     </g>
   );
   return (
     <svg className="court" viewBox="0 0 1000 600" width="1000" height="600" aria-hidden="true">
       <rect x="14" y="62" width="972" height="524" />
       <path d="M500 62V586" />
-      <circle cx="500" cy="324" r="62" />
-      <circle cx="500" cy="324" r="5" fill="#8a6f43" />
+      <circle cx="500" cy="324" r="62" fill="#4a6a7e" fillOpacity="0.3" />
+      <circle cx="500" cy="324" r="20" />
       {half(false)}
       {half(true)}
     </svg>

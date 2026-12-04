@@ -10,7 +10,7 @@ NBA 경기의 홈팀 승리 확률을 모델로 계산하고, 5명의 분석관�
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![Claude](https://img.shields.io/badge/LLM-Claude%20%7C%20Gemini-D97757)
-![Tests](https://img.shields.io/badge/tests-123%20passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-124%20passing-2EA44F)
 
 </div>
 
@@ -98,12 +98,17 @@ python scripts/predict.py BOS@ORL --facts-only
 # 전체 파이프라인 실행 후 DB에 저장 (경기 시작 전에만 저장됨)
 python scripts/predict.py BOS@ORL
 
+# 하루 한 번: DB 백업 -> 결과 갱신 -> 오늘 경기 전부 예측 (daily.bat도 동일)
+python scripts/daily.py
+
 # 결과 갱신과 정확도 확인
 python scripts/track.py update
 python scripts/track.py accuracy
 ```
 
 ### 웹 화면
+
+Windows에서는 루트의 `start.bat`을 더블클릭하면 백엔드·프런트엔드가 각각 새 창에서 뜨고 브라우저가 열립니다. 종료는 두 창을 닫으면 됩니다. 수동 실행:
 
 ```bash
 # 터미널 1: API 서버 (http://127.0.0.1:8000/docs)
@@ -126,6 +131,7 @@ cd frontend && npm install && npm run dev
 | `GET` | `/api/jobs/{id}` | 작업 상태 |
 | `WS` | `/ws/jobs/{id}` | 에이전트 진행 이벤트 스트림 |
 | `GET` | `/api/predictions`, `/api/predictions/{id}` | 저장된 예측과 전체 리포트 |
+| `POST` | `/api/predictions/{id}/ask` | 저장된 예측에 대한 질문 (예측당 5회, 답변 숫자 grounding 검사) |
 | `POST` | `/api/results/update` | 최종 점수 갱신 |
 | `GET` | `/api/accuracy` | 정확도, 베이스라인 비교, 보정 곡선 |
 
@@ -140,6 +146,7 @@ cd frontend && npm install && npm run dev
 |:---|:---|
 | `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | LLM 키. 둘 다 있으면 Anthropic 우선 |
 | `LLM_PROVIDER` | `anthropic` 또는 `gemini` 강제 지정 |
+| `GEMINI_MODEL_STRONG` | 수석 분석관 호출 전용 Gemini 모델 (비우면 `GEMINI_MODEL` 사용) |
 | `GEMINI_MAX_CONCURRENCY` | Gemini 동시 호출 수 (무료 티어는 낮게) |
 | `MAX_PREDICTIONS_PER_DAY` | API의 일일 예측 실행 상한 (UTC 기준) |
 | `NBA_CACHE_TTL_SECONDS` | nba_api 캐시 유효 시간 (기본 6시간) |

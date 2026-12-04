@@ -21,14 +21,16 @@
 
 /* 화면 높이에 맞춰 한 번에 보이도록 한다. */
 .office { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; height: calc(100vh - 410px); min-height: 440px; }
-.stage { position: relative; overflow: hidden; background: #ecdcb8; border: 1px solid var(--ink); min-width: 0; }
+.stage { position: relative; overflow: hidden; background: #e9e7df; border: 1px solid var(--ink); min-width: 0; }
 .world {
   position: absolute;
   width: 1000px;
   height: 600px;
   transform-origin: top left;
-  background-color: #ecdcb8;
-  background-image: repeating-linear-gradient(90deg, transparent 0 31px, #e0cea5 31px 32px);
+  background-color: #e6cf9f;
+  background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(120, 84, 30, 0.13) 39px 40px);
+  outline: 1px solid var(--ink);
+  box-shadow: 0 0 0 6px #d6d3c8;
   font-size: 13px;
 }
 .hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
@@ -38,8 +40,8 @@
 .sign { display: inline-block; margin-top: 10px; padding: 3px 18px; background: var(--panel); border: 1px solid var(--ink); color: var(--ink); font-size: 14px; letter-spacing: 0.12em; }
 .window { position: absolute; top: 0; width: 72px; height: 48px; }
 .rug { position: absolute; background: #dde5d3; border: 1px solid #9aa88f; }
-.court { position: absolute; left: 0; top: 0; fill: none; stroke: #b79c68; stroke-width: 2.5; }
-.rug.lounge { background: #efe3c9; border-color: #c2ae85; }
+.court { position: absolute; left: 0; top: 0; fill: none; stroke: #fbf7ea; stroke-width: 3; }
+.rug.lounge { background: rgba(251, 247, 234, 0.55); border: 1px dashed #8a7a55; }
 .label { position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 2px 10px; background: var(--panel); border: 1px solid var(--ink); color: var(--ink); font-size: 12px; letter-spacing: 0.06em; }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; width: 20px; height: 11px; }
 .eq b { width: 3px; height: 25%; background: var(--line); }
@@ -48,12 +50,12 @@
 .eq.on b:nth-child(3) { animation-duration: 1.3s; }
 .eq.on b:nth-child(4) { animation-duration: 1.55s; }
 
-.desk { position: absolute; z-index: 2; width: 100px; height: 34px; background: #e6d3b0; border: 2px solid var(--ink); box-sizing: border-box; }
+.desk { position: absolute; z-index: 2; width: 100px; height: 34px; background: #c9a56a; border: 2px solid var(--ink); box-sizing: border-box; }
 .laptop { position: absolute; left: 30px; top: -22px; width: 30px; height: 17px; background: var(--panel); border: 2px solid var(--ink); box-sizing: border-box; }
 .laptop b { position: absolute; inset: 2px; background: var(--ok); opacity: 0.3; }
 .desk.active .laptop b { opacity: 1; animation: blink-screen 0.5s steps(2) infinite; }
 
-.table { position: absolute; z-index: 2; width: 140px; height: 40px; background: #d9c29a; border: 2px solid var(--ink); box-sizing: border-box; }
+.table { position: absolute; z-index: 2; width: 140px; height: 40px; background: #b8935a; border: 2px solid var(--ink); box-sizing: border-box; }
 .mug { position: absolute; top: -12px; width: 12px; height: 12px; background: #f3efe2; border: 2px solid var(--ink); box-sizing: border-box; }
 .mug.m1 { left: 24px; }
 .mug.m2 { right: 24px; }
@@ -114,8 +116,8 @@
 .spark.s3 { left: 34px; animation-delay: 0.7s; }
 
 /* 판정 패널 */
-.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
-.note { flex: 1; min-height: 120px; overflow: auto; background: var(--panel); border: 1px solid var(--ink); padding: 14px 16px; }
+.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.note { flex: 1; min-height: 64px; overflow: auto; background: var(--panel); border: 1px solid var(--ink); padding: 14px 16px; }
 .note p { margin: 8px 0 0; font-size: 13px; line-height: 1.65; white-space: pre-wrap; }
 .verdict { flex: none; background: var(--panel); color: var(--ink); border: 1px solid var(--ink); padding: 16px; }
 .v-label { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; }
@@ -171,3 +173,21 @@
 .plist li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 .plist li.gone span:first-child { text-decoration: line-through; color: var(--muted); }
 .plist .bad { color: var(--bad); }
+
+.ask-box { flex: none; background: var(--panel); border: 1px solid var(--ink); padding: 4px 16px 10px; }
+.ask-box h3 { margin: 10px 0 6px; font-size: 13px; }
+.ask-box .ask input { min-width: 0; }
+
+/* 다크 테마: 바닥은 어두운 마룻바닥, 가구는 한 단계 어둡게. 코트 선은 흰색 그대로 둔다. */
+[data-theme="dark"] { --hot: #e0843f; }
+[data-theme="dark"] .stage { background: #0f0f0e; }
+[data-theme="dark"] .world { background-color: #4a3822; background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(0, 0, 0, 0.22) 39px 40px); box-shadow: 0 0 0 6px #232320; }
+[data-theme="dark"] .wall { background: #232320; }
+[data-theme="dark"] .court { stroke: #cfc8b4; }
+[data-theme="dark"] .rug.lounge { background: rgba(255, 255, 255, 0.06); border-color: #7a6a48; }
+[data-theme="dark"] .desk { background: #7a5c35; }
+[data-theme="dark"] .table { background: #6a4f2c; }
+[data-theme="dark"] .laptop, [data-theme="dark"] .mug { background: #d8d4c6; }
+[data-theme="dark"] .coffee { background: #5a5850; }
+[data-theme="dark"] .cooler { background: #77746a; }
+[data-theme="dark"] .cooler i { background: #5f8aa0; }

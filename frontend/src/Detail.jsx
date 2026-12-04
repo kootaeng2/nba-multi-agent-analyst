@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, kst, pct } from "./api.js";
+import Ask from "./Ask.jsx";
 
 const ANALYST = { stats: "스탯", depth: "뎁스", injury: "부상", schedule: "일정", matchup: "상성" };
 const LEAN = { home: "홈 유리", away: "원정 유리", neutral: "중립" };
@@ -113,6 +114,8 @@ export default function Detail({ id, onBack }) {
           ))}
         </ul>
       )}
+
+      <Ask key={id} id={id} />
 
       <p className="muted small">
         생성 {kst(p.generated_utc)} (KST) · 모델 {p.llm_model} · 부상 리포트 {r.data_as_of.injury_report_et || "없음"}
