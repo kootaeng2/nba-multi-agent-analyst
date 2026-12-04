@@ -396,8 +396,8 @@ function Window({ left }) {
       <rect x="6" y="4" width="5" height="12" fill="#39444d" />
       <rect x="12" y="8" width="4" height="8" fill="#4d5a64" />
       <rect x="17" y="6" width="6" height="10" fill="#39444d" />
-      <path d="M12 0v16M0 8h24" stroke="#5a4630" strokeWidth="1" />
-      <rect width="24" height="16" fill="none" stroke="#5a4630" strokeWidth="1.5" />
+      <path d="M12 0v16M0 8h24" stroke="#1c1c1a" strokeWidth="1" />
+      <rect width="24" height="16" fill="none" stroke="#1c1c1a" strokeWidth="1.5" />
     </svg>
   );
 }
