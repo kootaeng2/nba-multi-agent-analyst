@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, pct } from "./api.js";
 import Ask from "./Ask.jsx";
 import Sprite from "./Sprite.jsx";
+import DebateRoom from "./DebateRoom.jsx";
+import { useTyped } from "./useTyped.js";
 
 // 사무실 한 층을 1500x600 좌표로 그리고, 화면 크기에 맞춰 통째로 확대/축소한다.
 // 가운데 1000폭의 농구 코트가 분석실이고, 양옆에 토론실·휴게실(왼쪽)과 결정실(오른쪽)이 룸으로 붙는다.
@@ -64,17 +67,6 @@ function useClock(zone) {
 }
 
 // 글자가 한 자씩 나타나는 동안 talking = true (입이 움직인다).
-function useTyped(text, enabled) {
-  const [n, setN] = useState(enabled ? 0 : text.length);
-  useEffect(() => {
-    if (!enabled) return setN(text.length);
-    setN(0);
-    const id = setInterval(() => setN((k) => (k >= text.length ? (clearInterval(id), k) : k + 2)), 22);
-    return () => clearInterval(id);
-  }, [text, enabled]);
-  return { out: text.slice(0, n), talking: n < text.length };
-}
-
 // 한 명의 캐릭터. 일하는 중이면 책상에 앉고, 한가하면 돌아다닌다.
 function Agent({ id, status, text, settled, typed, pinned, onPin }) {
   const a = AGENTS[id];
@@ -310,6 +302,32 @@ export default function Office({ job, version, onOpen }) {
   const [replay, setReplay] = useState(null);
   const [play, setPlay] = useState(null); // 재생 중: { states: {id: status}, verdict: bool }
   const [pinned, setPinned] = useState(null);
+  const [debateOpen, setDebateOpen] = useState(false);
+  const [pipWin, setPipWin] = useState(null); // 토론 장면을 띄운 PiP 창
+
+  useEffect(() => () => pipWin?.close(), [pipWin]); // 화면을 떠나면 PiP 창도 닫는다
+
+  // 토론 장면: 지원하는 브라우저(Chrome/Edge)에서는 항상 위에 뜨는 PiP 창, 아니면 화면 위 모달.
+  const openDebate = async () => {
+    if (pipWin || !("documentPictureInPicture" in window)) return setDebateOpen(true);
+    try {
+      const w = await documentPictureInPicture.requestWindow({ width: 1000, height: 720 });
+      w.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
+      for (const sheet of document.styleSheets) {
+        const el = w.document.createElement("style");
+        try {
+          el.textContent = [...sheet.cssRules].map((r) => r.cssText).join("");
+        } catch {
+          continue; // 읽을 수 없는 외부 스타일시트는 건너뛴다
+        }
+        w.document.head.appendChild(el);
+      }
+      w.addEventListener("pagehide", () => setPipWin(null));
+      setPipWin(w);
+    } catch {
+      setDebateOpen(true);
+    }
+  };
   const timers = useRef([]);
   const et = useClock("America/New_York");
   const kst = useClock("Asia/Seoul");
@@ -410,7 +428,7 @@ export default function Office({ job, version, onOpen }) {
       <div className="office">
         <div className="main-col">
         <Stage overlay={<div className="clocks"><div><span>ET</span>{et}</div><div><span>KST</span>{kst}</div></div>}>
-          <Scenery agents={agents} board={verdictShown ? board : null} />
+          <Scenery agents={agents} board={verdictShown ? board : null} onDebate={report?.debate && verdictShown ? openDebate : null} />
           {ORDER.map((id) => (
             <Agent key={id} id={id} status={agents[id]?.status || "idle"} text={agents[id]?.text} settled={settled}
                    typed={typed} pinned={pinned === id} onPin={(k) => setPinned((c) => (c === k ? null : k))} />
@@ -423,7 +441,16 @@ export default function Office({ job, version, onOpen }) {
           <Note id={pinned} text={pinned && agents[pinned]?.text} report={report} />
         </div>
       </div>
-      <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
+      <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을, 토론실을 누르면 토론 장면을 볼 수 있습니다.</p>
+      {pipWin && report?.debate && createPortal(
+        <DebateRoom report={report} home={AGENTS.home_advocate.look} away={AGENTS.away_advocate.look}
+                    pip win={pipWin} onClose={() => pipWin.close()} />,
+        pipWin.document.body,
+      )}
+      {debateOpen && report?.debate && (
+        <DebateRoom report={report} home={AGENTS.home_advocate.look} away={AGENTS.away_advocate.look}
+                    onClose={() => setDebateOpen(false)} />
+      )}
 
       {tape.length > 0 && (
         <div className="tape" aria-label="최근 예측 결과">
@@ -443,7 +470,7 @@ function Eq({ on }) {
 }
 
 // 바닥, 벽, 책상, 소품. 캐릭터 뒤에 깔리는 배경이다.
-function Scenery({ agents, board }) {
+function Scenery({ agents, board, onDebate }) {
   const working = (ids) => ids.some((id) => agents[id]?.status === "working");
   return (
     <>
@@ -455,10 +482,11 @@ function Scenery({ agents, board }) {
       <div className="label" style={{ left: CX + 14, top: 56 }}>분석실 <Eq on={working(["stats", "depth", "injury", "schedule", "matchup"])} /></div>
 
       {/* 코트 바깥 룸: 코트 쪽 면은 열어 둔다 */}
-      <div className="room left" style={{ left: 8, top: 60, width: 232, height: 244 }} />
+      <div className={`room left${onDebate ? " click" : ""}`} style={{ left: 8, top: 60, width: 232, height: 244 }}
+           onClick={onDebate || undefined} title={onDebate ? "눌러서 토론 보기" : undefined} />
       <div className="room left" style={{ left: 8, top: 314, width: 232, height: 276 }} />
       <div className="room right" style={{ left: 1260, top: 60, width: 232, height: 530 }} />
-      <div className="label" style={{ left: 16, top: 68 }}>토론실 <Eq on={working(["home_advocate", "away_advocate"])} /></div>
+      <div className={`label${onDebate ? " click" : ""}`} style={{ left: 16, top: 68 }} onClick={onDebate || undefined}>토론실 <Eq on={working(["home_advocate", "away_advocate"])} /></div>
       <div className="label" style={{ left: 16, top: 322 }}>휴게실</div>
       <div className="label" style={{ left: 1268, top: 68 }}>결정실 <Eq on={working(["chief", "risk"])} /></div>
 

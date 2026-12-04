@@ -191,3 +191,52 @@
 .ask-log { max-height: 96px; overflow-y: auto; }
 .sign.score { font-size: 15px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: pre; }
 [data-theme="dark"] .room { background: rgba(255, 255, 255, 0.07); }
+
+.room.click, .label.click { cursor: pointer; }
+.room.click:hover { background: rgba(196, 87, 31, 0.12); }
+.label.click:hover { background: var(--ink); color: var(--panel); }
+  background-color: #e6cf9f; background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(120, 84, 30, 0.13) 39px 40px); }
+
+/* 토론실 창: 홈은 왼쪽, 원정은 오른쪽 열 */
+.dm-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); }
+.dm { width: min(1100px, 96vw); max-height: 94vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--ink); }
+.dm-h { display: flex; align-items: baseline; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.dm-btns { margin-left: auto; display: flex; gap: 6px; }
+.dm-btns .on { background: var(--ink); color: var(--panel); }
+.dm-votes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.vote { padding: 0 6px; border: 1px solid var(--line); font-size: 12px; }
+.vote.home { border-color: var(--ok); color: var(--ok); }
+.vote.away { border-color: var(--bad); color: var(--bad); }
+.dm-cols { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; cursor: pointer; }
+.dm-side { display: flex; flex-direction: column; min-height: 0; opacity: 0.7; }
+.dm-side + .dm-side { border-left: 1px solid var(--line); }
+.dm-side.on { opacity: 1; }
+.dm-who { display: flex; align-items: flex-end; gap: 14px; padding: 12px 20px 8px; background-color: #e6cf9f;
+  background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(120, 84, 30, 0.13) 39px 40px); }
+.dm-side.away .dm-who { flex-direction: row-reverse; }
+[data-theme="dark"] .dm-who { background-color: #4a3822; background-image: repeating-linear-gradient(90deg, transparent 0 39px, rgba(0, 0, 0, 0.22) 39px 40px); }
+/* 크기는 감싸는 칸에서 준다: .spr 자체는 숨쉬기 애니메이션이 transform을 쓰기 때문에 거기에 scale을 두면 덮어써진다. */
+.dm-sp { --s: 0.9; --f: 1; width: 50px; height: 70px; transform: scale(calc(var(--s) * var(--f)), var(--s)); transform-origin: bottom center; transition: transform 0.25s; }
+.dm-side.away .dm-sp { --f: -1; } /* 원정은 왼쪽(홈)을 바라본다 */
+.dm-side.on .dm-sp { --s: 1.4; } /* 말하는 사람만 커진다 */
+.dm-side.talking .mouth { animation: talk 0.24s steps(2) infinite; }
+.dm-name { padding: 1px 8px; background: var(--panel); border: 1px solid var(--ink); font-size: 12px; }
+.dm-list { display: flex; flex-direction: column; gap: 8px; overflow: auto; height: 46vh; min-height: 220px; padding: 12px 16px; }
+.msg { padding: 6px 12px 8px; border: 1px solid; font-size: 13px; line-height: 1.55; }
+.msg.live { border-width: 2px; }
+.msg-h { margin-bottom: 2px; font-size: 11px; opacity: 0.8; }
+.msg.home { background: #e4f0e6; border-color: #7fae88; color: #1c2a20; }
+.msg.away { background: #f5e4e1; border-color: #c98f86; color: #2e1f1c; }
+[data-theme="dark"] .msg.home { background: #1f3326; border-color: #3f6b4c; color: #dfeee3; }
+[data-theme="dark"] .msg.away { background: #3a2421; border-color: #7a4640; color: #f2dcd8; }
+.dm-kind { margin-left: 4px; color: var(--hot); }
+.dm-tip { margin: 0; padding: 6px 16px 8px; border-top: 1px solid var(--line); }
+.caret { display: inline-block; width: 6px; height: 12px; margin-left: 2px; vertical-align: -1px; background: currentColor; animation: blink 0.8s steps(2) infinite; }
+@media (prefers-reduced-motion: reduce) { .dm-side.talking .mouth, .caret { animation: none; } }
+/* PiP 창 안: 창을 꽉 채운다 */
+.dm.pip { width: 100vw; height: 100vh; max-height: none; border: 0; }
+.dm.pip .dm-cols { flex: 1; grid-template-rows: minmax(0, 1fr); }
+.dm.pip .dm-list { height: auto; flex: 1; min-height: 0; }
+html:has(.dm.pip) body { margin: 0; background: var(--panel); }
+.dm-tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.dm-tabs .tab:disabled { opacity: 0.4; cursor: default; }
