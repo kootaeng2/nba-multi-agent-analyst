@@ -217,11 +217,13 @@ def create_app(services_factory: Callable[[], Services] | None = None) -> FastAP
             raise HTTPException(404, "unknown prediction")
         if s.asks.get(prediction_id, 0) >= MAX_ASKS_PER_PREDICTION:
             raise HTTPException(429, f"예측 하나당 질문은 {MAX_ASKS_PER_PREDICTION}회까지입니다")
+        facts = p.report.get("facts")
+        if not facts:
+            raise HTTPException(409, "이 예측에는 분석 자료(FACTS)가 저장되어 있지 않아 질문할 수 없습니다")
         s.asks[prediction_id] = s.asks.get(prediction_id, 0) + 1
-        facts = p.report["facts"]
         user = prompts.ask_prompt(req.question, p.report)
-        llm = s.llm_factory()
         try:
+            llm = s.llm_factory()  # a missing key raises LLMError
             out = await llm.complete_json(system=prompts.system_prompt(facts), user=user,
                                           schema=prompts.ASK_SCHEMA, effort="low")
             # Numbers may come from FACTS or the stored report (probabilities live there).
@@ -232,6 +234,7 @@ def create_app(services_factory: Callable[[], Services] | None = None) -> FastAP
                                               schema=prompts.ASK_SCHEMA, effort="low")
                 bad = ungrounded_numbers(out["answer"], known)
         except LLMError as exc:
+            s.asks[prediction_id] -= 1  # a failed call should not use up a question
             raise HTTPException(502, str(exc))
         return {"answer": out["answer"], "ungrounded": bad, "asks_left": MAX_ASKS_PER_PREDICTION - s.asks[prediction_id]}
 

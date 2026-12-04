@@ -330,3 +330,12 @@ def test_gemini_strong_model_only_for_high_effort(monkeypatch):
     assert g._model_for("medium") == g.model
     g.strong_model = None
     assert g._model_for("high") == g.model
+
+
+def test_expected_total_and_scores_are_consistent_with_margin():
+    home = TeamModelInputs(2.0, 100, 0, 0.7, 0, off_rating=118.0, def_rating=116.0)
+    away = TeamModelInputs(-1.0, 98, 0, 0.7, 0, off_rating=112.0, def_rating=113.0)
+    wp = win_probability(home, away)
+    assert wp.expected_total == pytest.approx(99 / 100 * (118 + 113 + 112 + 116) / 2, abs=0.05)
+    assert wp.expected_home_pts - wp.expected_away_pts == pytest.approx(wp.expected_margin, abs=0.1)
+    assert win_probability(make_inputs := TeamModelInputs(0, 100, 0, 0.7, 0), make_inputs).expected_total is None

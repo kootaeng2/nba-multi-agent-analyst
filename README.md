@@ -10,7 +10,7 @@ NBA 경기의 홈팀 승리 확률을 모델로 계산하고, 5명의 분석관�
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![Claude](https://img.shields.io/badge/LLM-Claude%20%7C%20Gemini-D97757)
-![Tests](https://img.shields.io/badge/tests-124%20passing-2EA44F)
+![Tests](https://img.shields.io/badge/tests-126%20passing-2EA44F)
 
 </div>
 
@@ -48,6 +48,8 @@ flowchart LR
 P(홈 승) = Φ( 예상 마진 / 13.8 )
 예상 마진 = (홈 − 원정 넷 레이팅) × 페이스/100  +  부상 영향  +  홈코트 1.7점  +  피로도 차이
 ```
+
+예상 득점은 승률과 별개로 코드가 계산해 화면에 보여주는 참고 값입니다: `총점 = 페이스/100 × (홈 공격 + 원정 수비 + 원정 공격 + 홈 수비) / 2`, 팀별 점수는 총점과 예상 마진으로 나눕니다. 부상은 반영하지 않으며 아직 채점하지 않고, 배당·기준선과 비교하지 않습니다.
 
 ### 신뢰성 장치
 
@@ -178,7 +180,7 @@ frontend/         Vite + React (경기, 픽셀 사무실, 예측 이력, 상세,
 - [x] 데이터 수집, 뎁스·부상·일정 분석, 승률 모델
 - [x] 멀티 에이전트 파이프라인과 grounding 검사
 - [x] REST/WebSocket API, 예측 이력 저장, 정확도 채점
-- [x] 프런트엔드 (경기 목록·예측 실행, 픽셀 사무실 실시간 뷰, 이력, 상세, 정확도)
+- [x] 프런트엔드 (경기 목록·예측 실행, 픽셀 사무실 실시간 뷰, 이력, 상세, 정확도, 질문칸, 라이트/다크 테마)
 - [ ] 예측 이력 기반 모델 보정
 
 `INJURY_EFFECT_SCALE`과 `FATIGUE_POINTS_PER_UNIT`은 아직 예측 이력으로 보정되지 않은 임시 값입니다.

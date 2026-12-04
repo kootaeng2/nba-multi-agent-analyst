@@ -152,6 +152,7 @@ def build_game_facts(client: NBAClient, home: str, away: str, day: date) -> Game
             injury_expected_delta=injuries[t].expected_delta,
             rotation_minutes_share=depth[t].rotation_minutes_share,
             fatigue_index=sched_ctx[t].fatigue_index,
+            off_rating=ratings[t].off_rating, def_rating=ratings[t].def_rating,
         ) for t in (home, away))
     )
 

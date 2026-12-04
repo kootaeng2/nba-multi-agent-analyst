@@ -6,6 +6,8 @@
     net_adj                = blended net rating
                              + INJURY_EFFECT_SCALE * PIE_TO_NET * injury_expected_delta * rotation_minutes_share
     P(home win)            = Phi(expected_margin / MARGIN_SIGMA)
+    expected_total         = expected_pace / 100 * (home_off + away_def + away_off + home_def) / 2
+    expected score         = (total +/- margin) / 2   (display only; not scored, not compared with any betting line)
 
 Constants from scripts/calibrate.py (2024-25 and 2025-26 regular seasons, averaged):
   HOME_COURT_POINTS 1.69 / 1.73, PIE_TO_NET 9.34 / 9.25 (r=0.98), MARGIN_SIGMA 13.57 / 14.06.
@@ -40,6 +42,8 @@ class TeamModelInputs:
     injury_expected_delta: float     # from injuries.injury_impact (rotation PIE points, <= 0)
     rotation_minutes_share: float    # from depth report
     fatigue_index: float
+    off_rating: float | None = None  # blended; both ratings are needed for the expected total
+    def_rating: float | None = None
 
 
 @dataclass
@@ -47,6 +51,9 @@ class WinProbability:
     home_win_prob: float
     expected_margin: float           # home minus away, points
     components: dict[str, float]     # margin contributions, points (sum == expected_margin)
+    expected_total: float | None = None
+    expected_home_pts: float | None = None
+    expected_away_pts: float | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -70,8 +77,15 @@ def win_probability(home: TeamModelInputs, away: TeamModelInputs) -> WinProbabil
         "fatigue": FATIGUE_POINTS_PER_UNIT * (away.fatigue_index - home.fatigue_index),
     }
     margin = sum(components.values())
+    total = home_pts = away_pts = None
+    if None not in (home.off_rating, home.def_rating, away.off_rating, away.def_rating):
+        # shortcut: injuries are not applied to the total (the model only knows their net effect), revisit once scored
+        total = to_points * (home.off_rating + away.def_rating + away.off_rating + home.def_rating) / 2
+        home_pts, away_pts = round((total + margin) / 2, 1), round((total - margin) / 2, 1)
+        total = round(total, 1)
     return WinProbability(
         home_win_prob=round(normal_cdf(margin / MARGIN_SIGMA), 3),
         expected_margin=round(margin, 1),
         components={k: round(v, 2) for k, v in components.items()},
+        expected_total=total, expected_home_pts=home_pts, expected_away_pts=away_pts,
     )
