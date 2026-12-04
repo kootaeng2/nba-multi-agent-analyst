@@ -103,11 +103,17 @@ python scripts/track.py update
 python scripts/track.py accuracy
 ```
 
-### API 서버
+### 웹 화면
 
 ```bash
-uvicorn app.api.main:app --reload     # http://127.0.0.1:8000/docs
+# 터미널 1: API 서버 (http://127.0.0.1:8000/docs)
+cd backend && uvicorn app.api.main:app --reload
+
+# 터미널 2: 프런트엔드 (http://localhost:5173)
+cd frontend && npm install && npm run dev
 ```
+
+개발 서버가 `/api`, `/ws`를 백엔드(8000)로 프록시합니다. 포트 5173은 백엔드 CORS 허용 목록과 맞춰져 있어 바꾸면 WebSocket이 막힙니다.
 
 <details>
 <summary><b>엔드포인트 목록</b></summary>
@@ -157,6 +163,7 @@ backend/
 │  └─ api/        FastAPI (REST + WebSocket)
 ├─ scripts/       predict · track · calibrate · depth_report · game_context
 └─ tests/
+frontend/         Vite + React (경기, 예측 이력, 상세, 정확도 화면)
 ```
 
 ## 현황과 한계
@@ -164,7 +171,7 @@ backend/
 - [x] 데이터 수집, 뎁스·부상·일정 분석, 승률 모델
 - [x] 멀티 에이전트 파이프라인과 grounding 검사
 - [x] REST/WebSocket API, 예측 이력 저장, 정확도 채점
-- [ ] 프런트엔드 (`frontend/`에 추가 예정)
+- [x] 프런트엔드 (경기 목록·예측 실행, 이력, 상세, 정확도)
 - [ ] 예측 이력 기반 모델 보정
 
 `INJURY_EFFECT_SCALE`과 `FATIGUE_POINTS_PER_UNIT`은 아직 예측 이력으로 보정되지 않은 임시 값입니다.
