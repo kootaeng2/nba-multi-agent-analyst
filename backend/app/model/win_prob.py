@@ -67,6 +67,13 @@ def injury_net_adjustment(t: TeamModelInputs) -> float:
     return INJURY_EFFECT_SCALE * PIE_TO_NET * t.injury_expected_delta * t.rotation_minutes_share
 
 
+def expected_score(home_off: float, home_def: float, away_off: float, away_def: float,
+                   pace: float, margin: float) -> tuple[float, float, float]:
+    """(total, home points, away points). Shared by the live model and scripts/backfill_total.py."""
+    total = pace / 100 * (home_off + away_def + away_off + home_def) / 2
+    return round(total, 1), round((total + margin) / 2, 1), round((total - margin) / 2, 1)
+
+
 def win_probability(home: TeamModelInputs, away: TeamModelInputs) -> WinProbability:
     pace = (home.pace + away.pace) / 2
     to_points = pace / 100
@@ -80,9 +87,8 @@ def win_probability(home: TeamModelInputs, away: TeamModelInputs) -> WinProbabil
     total = home_pts = away_pts = None
     if None not in (home.off_rating, home.def_rating, away.off_rating, away.def_rating):
         # shortcut: injuries are not applied to the total (the model only knows their net effect), revisit once scored
-        total = to_points * (home.off_rating + away.def_rating + away.off_rating + home.def_rating) / 2
-        home_pts, away_pts = round((total + margin) / 2, 1), round((total - margin) / 2, 1)
-        total = round(total, 1)
+        total, home_pts, away_pts = expected_score(home.off_rating, home.def_rating, away.off_rating,
+                                                   away.def_rating, pace, margin)
     return WinProbability(
         home_win_prob=round(normal_cdf(margin / MARGIN_SIGMA), 3),
         expected_margin=round(margin, 1),

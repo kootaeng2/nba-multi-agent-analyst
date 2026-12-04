@@ -119,6 +119,12 @@ class Store:
             return list(s.scalars(select(Prediction).order_by(Prediction.generated_utc.desc(),
                                                               Prediction.id.desc()).limit(limit)))
 
+    def set_report(self, prediction_id: int, report: dict) -> None:
+        """Replace a stored report's JSON. Only for display-only additions; scored columns are untouched."""
+        with self.session() as s:
+            s.get(Prediction, prediction_id).report_json = json.dumps(report, ensure_ascii=False)
+            s.commit()
+
     def results(self) -> dict[str, GameResult]:
         with self.session() as s:
             return {r.game_id: r for r in s.scalars(select(GameResult))}
