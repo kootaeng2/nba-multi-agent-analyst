@@ -49,7 +49,7 @@ export default function App() {
   };
 
   return (
-    <div className={tab === "office" ? "page wide" : "page"}>
+    <div className={tab === "office" || (tab === "history" && openId) ? "page wide" : "page"}>
       <header>
         <h1>
           <button className="link home" onClick={() => go("games")}>NBA Analyst</button>
