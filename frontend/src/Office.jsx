@@ -196,13 +196,75 @@ function Verdict({ report, final, shown }) {
   );
 }
 
-// 캐릭터를 눌렀을 때 그 발언 전문을 보여 주는 패널.
-function Note({ id, text }) {
+// 캐릭터를 눌렀을 때 그 발언 전문을 보여 주는 패널. 뎁스/부상 분석관은 두 팀 표를 덧붙인다.
+const OUT = new Set(["Out", "Doubtful"]);
+
+function Teams({ report, render }) {
+  const g = report?.game;
+  const teams = report?.facts?.teams;
+  if (!g || !teams) return null;
+  return [g.away, g.home].map((t) => (
+    <div className="nt" key={t}>
+      <div className="nt-h">{t}{t === g.home ? " (홈)" : " (원정)"}</div>
+      {render(teams[t])}
+    </div>
+  ));
+}
+
+function Lineup({ team }) {
+  const rot = team.depth.rotation;
+  const out = new Set(team.injuries.listed.filter((p) => OUT.has(p.status)).map((p) => p.player));
+  const starters = rot.filter((r) => r.role === "starter");
+  const left = starters.filter((r) => !out.has(r.name));
+  return (
+    <>
+      <ul className="plist">
+        {starters.map((r) => (
+          <li key={r.name} className={out.has(r.name) ? "gone" : ""}>
+            <span>{r.name}</span><span>{r.mpg}분 · {r.rating}</span>
+          </li>
+        ))}
+      </ul>
+      {left.length < starters.length && (
+        <p className="muted small">Out·Doubtful 제외 시 {left.length}명 — 빈 자리 {starters.length - left.length}</p>
+      )}
+    </>
+  );
+}
+
+function Injuries({ team }) {
+  const list = team.injuries.listed;
+  if (!list.length) return <p className="muted small">등재된 선수 없음</p>;
+  return (
+    <ul className="plist">
+      {list.map((p) => (
+        <li key={p.player} title={p.reason}>
+          <span>{p.player}{p.in_rotation ? " ·로테이션" : ""}</span>
+          <span className={OUT.has(p.status) ? "bad" : "muted"}>{p.status}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Note({ id, text, report }) {
   const a = id && AGENTS[id];
   return (
     <div className="note">
       <div className="v-label">{a ? `${a.name} · ${a.role}` : "분석 풀이"}</div>
       {a ? <p>{text}</p> : <p className="muted">작업이 끝난 캐릭터를 누르면 분석 내용이 여기에 표시됩니다.</p>}
+      {id === "depth" && (
+        <>
+          <div className="v-label gap">시즌 기준 주전 (공식 선발 아님) · 출전분 · 레이팅</div>
+          <Teams report={report} render={(t) => <Lineup team={t} />} />
+        </>
+      )}
+      {id === "injury" && (
+        <>
+          <div className="v-label gap">부상자 명단 ({report?.facts?.data_as_of?.injury_report_et || "시각 미상"})</div>
+          <Teams report={report} render={(t) => <Injuries team={t} />} />
+        </>
+      )}
     </div>
   );
 }
@@ -341,7 +403,7 @@ export default function Office({ job, version, onOpen }) {
         </Stage>
         <div className="side">
           <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
-          <Note id={pinned} text={pinned && agents[pinned]?.text} />
+          <Note id={pinned} text={pinned && agents[pinned]?.text} report={report} />
         </div>
       </div>
       <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
@@ -368,12 +430,11 @@ function Scenery({ agents }) {
   const working = (ids) => ids.some((id) => agents[id]?.status === "working");
   return (
     <>
-      <div className="wall"><span className="sign">NBA ANALYST FLOOR</span></div>
+      <div className="wall"><span className="sign">ANALYSIS COURT</span></div>
       <Window left={70} />
       <Window left={860} />
 
-      <div className="rug" style={{ left: 240, top: 285, width: 400, height: 170 }} />
-      <div className="rug" style={{ left: 660, top: 380, width: 320, height: 170 }} />
+      <Court />
       <div className="rug lounge" style={{ left: 14, top: 420, width: 240, height: 160 }} />
 
       <div className="label" style={{ left: 14, top: 56 }}>분석실 <Eq on={working(["stats", "depth", "injury", "schedule", "matchup"])} /></div>
@@ -388,8 +449,8 @@ function Scenery({ agents }) {
 
       <div className="coffee" style={{ left: 28, top: 428 }}><i /><u /><u /></div>
       <div className="cooler" style={{ left: 98, top: 424 }}><i /></div>
-      <div className="plant" style={{ left: 930, top: 270 }} />
-      <div className="plant" style={{ left: 18, top: 290 }} />
+      <div className="plant" style={{ left: 940, top: 195 }} />
+      <div className="plant" style={{ left: 20, top: 195 }} />
 
       {DESKS.map((id) => (
         <div key={id} className={`desk${agents[id]?.status === "working" ? " active" : ""}`}
@@ -398,6 +459,30 @@ function Scenery({ agents }) {
         </div>
       ))}
     </>
+  );
+}
+
+// 바닥에 깔리는 농구 코트 선. 장식이라 가구 아래에 깔린다.
+function Court() {
+  const half = (flip) => (
+    <g transform={flip ? "translate(1000 0) scale(-1 1)" : undefined}>
+      <rect x="14" y="252" width="170" height="140" fill="rgba(196,87,31,0.10)" />
+      <rect x="14" y="252" width="170" height="140" />
+      <path d="M184 272a50 50 0 0 1 0 100" strokeDasharray="6 5" />
+      <path d="M14 134H92a190 190 0 0 1 0 376H14" />
+      <path d="M36 300v44" strokeWidth="5" />
+      <circle cx="50" cy="322" r="8" stroke="#c4571f" />
+    </g>
+  );
+  return (
+    <svg className="court" viewBox="0 0 1000 600" width="1000" height="600" aria-hidden="true">
+      <rect x="14" y="62" width="972" height="524" />
+      <path d="M500 62V586" />
+      <circle cx="500" cy="324" r="62" />
+      <circle cx="500" cy="324" r="5" fill="#8a6f43" />
+      {half(false)}
+      {half(true)}
+    </svg>
   );
 }
 

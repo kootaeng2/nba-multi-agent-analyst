@@ -21,15 +21,14 @@
 
 /* 화면 높이에 맞춰 한 번에 보이도록 한다. */
 .office { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 12px; height: calc(100vh - 330px); min-height: 440px; }
-.stage { position: relative; overflow: hidden; background: #ece8dc; border: 1px solid var(--ink); min-width: 0; }
+.stage { position: relative; overflow: hidden; background: #ecdcb8; border: 1px solid var(--ink); min-width: 0; }
 .world {
   position: absolute;
   width: 1000px;
   height: 600px;
   transform-origin: top left;
-  background-color: #ece8dc;
-  background-image: linear-gradient(#d9d4c4 1px, transparent 1px), linear-gradient(90deg, #d9d4c4 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-color: #ecdcb8;
+  background-image: repeating-linear-gradient(90deg, transparent 0 31px, #e0cea5 31px 32px);
   font-size: 13px;
 }
 .hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
@@ -39,6 +38,7 @@
 .sign { display: inline-block; margin-top: 10px; padding: 3px 18px; background: var(--panel); border: 1px solid var(--ink); color: var(--ink); font-size: 14px; letter-spacing: 0.12em; }
 .window { position: absolute; top: 0; width: 72px; height: 48px; }
 .rug { position: absolute; background: #dde5d3; border: 1px solid #9aa88f; }
+.court { position: absolute; left: 0; top: 0; fill: none; stroke: #b79c68; stroke-width: 2.5; }
 .rug.lounge { background: #efe3c9; border-color: #c2ae85; }
 .label { position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 8px; padding: 2px 10px; background: var(--panel); border: 1px solid var(--ink); color: var(--ink); font-size: 12px; letter-spacing: 0.06em; }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; width: 20px; height: 11px; }
@@ -163,3 +163,11 @@
   .stage { height: 60vh; }
   .hud { grid-template-columns: 1fr; }
 }
+
+.note .gap { margin-top: 16px; }
+.nt { margin-top: 10px; }
+.nt-h { font-size: 12px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+.plist { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
+.plist li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.plist li.gone span:first-child { text-decoration: line-through; color: var(--muted); }
+.plist .bad { color: var(--bad); }
