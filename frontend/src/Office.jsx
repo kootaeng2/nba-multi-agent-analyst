@@ -124,10 +124,10 @@ function Agent({ id, status, text, settled, typed, pinned, onPin }) {
 
   let bubble = null;
   if (status === "working" && seated) bubble = <div className="bubble pop"><span className="dots">분석 중</span></div>;
-  else if (status === "done" && (seated || pinned)) bubble = <div className="bubble pop" title={text}>{seated && typed ? out : text}</div>;
+  else if (status === "done" && seated) bubble = <div className="bubble pop" title={text}>{seated && typed ? out : text}</div>;
   else if (p.line) bubble = <div className="bubble pop chat">{p.line}</div>;
 
-  const cls = ["agent", status, p.walking ? "walking" : "", seated ? "seated" : "", talking ? "talking" : "", status === "done" ? "clickable" : ""].join(" ");
+  const cls = ["agent", status, p.walking ? "walking" : "", seated ? "seated" : "", pinned ? "picked" : "", talking ? "talking" : "", status === "done" ? "clickable" : ""].join(" ");
   return (
     <div className={cls}
          style={{ left: p.x, top: p.y, transition: p.walking ? `left ${p.dur}s linear, top ${p.dur}s linear` : "none" }}>
@@ -192,6 +192,17 @@ function Verdict({ report, final, shown }) {
       {report && report.risk.flags.length > 0 && (
         <ul>{report.risk.flags.map((f, i) => <li key={i}>{f.detail}</li>)}</ul>
       )}
+    </div>
+  );
+}
+
+// 캐릭터를 눌렀을 때 그 발언 전문을 보여 주는 패널.
+function Note({ id, text }) {
+  const a = id && AGENTS[id];
+  return (
+    <div className="note">
+      <div className="v-label">{a ? `${a.name} · ${a.role}` : "분석 풀이"}</div>
+      {a ? <p>{text}</p> : <p className="muted">작업이 끝난 캐릭터를 누르면 분석 내용이 여기에 표시됩니다.</p>}
     </div>
   );
 }
@@ -328,7 +339,10 @@ export default function Office({ job, version, onOpen }) {
                    typed={typed} pinned={pinned === id} onPin={(k) => setPinned((c) => (c === k ? null : k))} />
           ))}
         </Stage>
-        <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
+        <div className="side">
+          <Verdict report={report} final={live ? job.final : null} shown={verdictShown} />
+          <Note id={pinned} text={pinned && agents[pinned]?.text} />
+        </div>
       </div>
       <p className="hint">한가할 때 캐릭터들은 돌아다닙니다. 작업이 끝난 뒤에는 캐릭터를 누르면 발언을 볼 수 있습니다.</p>
 
